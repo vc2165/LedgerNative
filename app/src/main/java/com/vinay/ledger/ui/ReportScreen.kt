@@ -166,10 +166,29 @@ private fun MonthReport(s: AppState, k: String) {
         }
         item {
             SectionCard(title = "Money in and out") {
-                KvRow("Salary", inr(st.inc.salary))
-                st.inc.saves.forEach { KvRow(it.name, "−" + inr(it.amount)) }
-                KvRow("Spent", "−" + inr(total))
-                st.pendingList.forEach { KvRow("${it.name} (not paid yet)", "−" + inr(it.amount)) }
+                KvRow("Salary", inr(st.inc.salary), bold = true)
+                if (st.inc.saves.isNotEmpty()) {
+                    MoneyHead("Savings and investments")
+                    st.inc.saves.forEach { KvRow(it.name, "−" + inr(it.amount)) }
+                }
+                if (st.bills.isEmpty()) {
+                    MoneyHead("Spending")
+                    KvRow("Spent so far", "−" + inr(total))
+                } else {
+                    // Each fixed bill on its own line (paid amount, or the planned amount while it's still due),
+                    // then everything else you've spent
+                    MoneyHead("Fixed bills")
+                    st.bills.forEach { b ->
+                        val pending = st.pendingList.any { it.name == b.name }
+                        when {
+                            b.paid > 0 -> KvRow("${b.name}  ✓", "−" + inr(b.paid))
+                            pending -> KvRow("${b.name} (not paid yet)", "−" + inr(b.amount), valueColor = Warn)
+                            else -> KvRow("${b.name} (not logged)", "—")
+                        }
+                    }
+                    MoneyHead("Spending")
+                    KvRow("Other spending so far", "−" + inr((total - st.bills.sumOf { it.paid }).coerceAtLeast(0.0)))
+                }
                 HorizontalDivider(Modifier.padding(vertical = 4.dp), color = MaterialTheme.colorScheme.outlineVariant)
                 KvRow("Left after savings" + if (st.bills.isNotEmpty()) " and bills" else "", inr(st.net), bold = true, valueColor = if (st.net < 0) Bad else Good)
                 TextButton(onClick = { s.push(Route.PlanEdit(k)) }) { Text("Change salary, savings or bills for ${mLong(k)}") }
@@ -227,6 +246,12 @@ private fun FullReport(s: AppState, k: String, st: MonthStats) {
             one.map { listOf(it.desc, "${it.date.takeLast(2).toInt()} ${mShort(k)}", inr(it.amount)) } + listOf(listOf("Total", "", inr(st.b[Bucket.ONEOFF]!!))), boldLast = true)
     }
 }
+
+@Composable
+private fun MoneyHead(t: String) = Text(
+    t, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
+    modifier = Modifier.padding(top = 10.dp, bottom = 0.dp),
+)
 
 @Composable
 fun SubHead(t: String) = Text(t, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 16.dp, bottom = 4.dp))
