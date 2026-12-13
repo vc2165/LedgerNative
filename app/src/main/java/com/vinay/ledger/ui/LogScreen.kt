@@ -267,7 +267,7 @@ private fun Hero(s: AppState, st: MonthStats) {
                     }
                     // Three neat columns under the bar: Spent · Saved · Salary
                     Row(Modifier.fillMaxWidth().padding(top = 10.dp)) {
-                        val pc = { x: Double -> "${Math.round(x / salary * 100)}% of salary" }
+                        val pc = { x: Double -> "${Math.round(x / salary * 100)}%" }
                         LegendCol(Color(0xFFFFB38A), "Spent", inr(st.total + pending), Modifier.weight(1f), pc(st.total + pending))
                         LegendCol(Color(0xFFC9B8FF), "Saved", inr(st.saved), Modifier.weight(1f), pc(st.saved))
                         LegendCol(null, "Salary", inr(salary), Modifier.weight(1f), "Left ${Math.round(st.net.coerceAtLeast(0.0) / salary * 100)}%", end = true)
