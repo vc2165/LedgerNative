@@ -300,8 +300,17 @@ private fun monthNotes(s: AppState, st: MonthStats): List<String> {
     if (prev.isNotEmpty() && today >= 10) {
         val avg = prev.sumOf { it.b[Bucket.RECURRING]!! } / prev.size
         val p = rec / today * n
-        out += "Your recent months average ${inr(avg)} recurring; this month is tracking " +
-            (if (p > avg) "${inr(p - avg)} higher." else "${inr(avg - p)} lower.")
+        // Compare the projected month with the usual month, stating both totals and the gap
+        val diff = p - avg
+        val ratio = if (avg > 0) p / avg else 0.0
+        out += "Usual month: ${inr(avg)} recurring (last ${prev.size} month${if (prev.size > 1) "s" else ""} average). " +
+            "This month is heading for ${inr(p)}, " +
+            when {
+                Math.abs(diff) < avg * 0.05 -> "about the same."
+                diff > 0 && ratio >= 1.5 -> "${inr(diff)} more than usual (about ${"%.1f".format(ratio)}×)."
+                diff > 0 -> "${inr(diff)} more than usual."
+                else -> "${inr(-diff)} less than usual."
+            }
     }
     return out
 }
