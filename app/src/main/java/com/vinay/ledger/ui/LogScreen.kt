@@ -240,29 +240,25 @@ private fun Hero(s: AppState, st: MonthStats) {
         shape = RoundedCornerShape(26.dp), color = Color.Transparent,
     ) {
         Column(Modifier.background(Brush.linearGradient(listOf(PurpleDeep, Purple, Color(0xFF6A3FD6)))).padding(20.dp)) {
-            Text("Spent this month", color = Color.White.copy(alpha = .78f), style = MaterialTheme.typography.bodyMedium)
-            val shown by animateFloatAsState(st.total.toFloat(), tween(380, easing = EaseStd), label = "total")
-            Text(inr(shown.toDouble()), color = Color.White, fontSize = 38.sp, fontWeight = FontWeight.SemiBold)
-            if (hasPrev) {
-                val diff = st.total - prevSoFar
-                val txt = when {
-                    kotlin.math.abs(diff) < 1 -> "Same as ${mShort(prevKey)}" + if (isNow) " by this date" else ""
-                    diff > 0 -> "${inr(diff)} more than ${mShort(prevKey)}" + if (isNow) " by this date" else ""
-                    else -> "${inr(-diff)} less than ${mShort(prevKey)}" + if (isNow) " by this date" else ""
-                }
-                Text(
-                    txt, color = Color.White, style = MaterialTheme.typography.labelMedium,
-                    modifier = Modifier.padding(top = 4.dp).clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = .16f))
-                        .padding(horizontal = 10.dp, vertical = 4.dp),
-                )
-            }
-            // Salary bar: spent / saved / left. Tap for the full money breakdown.
             val salary = st.inc.salary
+            val pending = st.pendingList.sumOf { it.amount }
             if (salary > 0) {
-                val pending = st.pendingList.sumOf { it.amount }
+                // A · Left to spend first: what's still free after savings, spending and unpaid bills
+                Text(if (isNow) "Left to spend this month" else "Left in ${mLong(k)}", color = Color.White.copy(alpha = .78f), style = MaterialTheme.typography.bodyMedium)
+                val shown by animateFloatAsState(st.net.toFloat(), tween(380, easing = EaseStd), label = "left")
+                Text(
+                    if (st.net < 0) "Over by ${inr(-shown.toDouble())}" else inr(shown.toDouble()),
+                    color = if (st.net < 0) Color(0xFFFFC2C2) else Color.White, fontSize = 38.sp, fontWeight = FontWeight.SemiBold,
+                )
+                if (isNow && st.net > 0) {
+                    val daysLeft = YearMonthDays(k) - dayNow + 1
+                    Text("${inr(st.net / daysLeft)} a day for the next $daysLeft day${if (daysLeft > 1) "s" else ""}",
+                        color = Color.White.copy(alpha = .85f), style = MaterialTheme.typography.bodyMedium)
+                }
+                // Overview bar (unchanged): spent / saved / left of salary. Tap for the full breakdown.
                 val spentF = ((st.total + pending) / salary).toFloat().coerceIn(0f, 1f)
                 val savedF = (st.saved / salary).toFloat().coerceIn(0f, 1f - spentF)
-                Column(Modifier.padding(top = 16.dp).clip(RoundedCornerShape(12.dp)).clickable { s.tick(); s.push(Route.MoneyOut(k)) }) {
+                Column(Modifier.padding(top = 14.dp).clip(RoundedCornerShape(12.dp)).clickable { s.tick(); s.push(Route.MoneyOut(k)) }) {
                     Row(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(Color.White.copy(alpha = .18f))) {
                         if (spentF > 0f) Box(Modifier.weight(spentF).fillMaxHeight().background(Color(0xFFFFB38A)))
                         if (savedF > 0f) Box(Modifier.weight(savedF).fillMaxHeight().background(Color(0xFFC9B8FF)))
@@ -270,14 +266,31 @@ private fun Hero(s: AppState, st: MonthStats) {
                         if (rest > 0.001f) Spacer(Modifier.weight(rest))
                     }
                     Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Dot(Color(0xFFFFB38A)); Text(" Spent ${Math.round(spentF * 100)}%", color = Color.White.copy(alpha = .85f), style = MaterialTheme.typography.labelMedium)
+                        Dot(Color(0xFFFFB38A)); Text(" Spent ${inr(st.total + pending)}", color = Color.White.copy(alpha = .85f), style = MaterialTheme.typography.labelMedium)
                         Spacer(Modifier.width(12.dp))
-                        Dot(Color(0xFFC9B8FF)); Text(" Saved ${Math.round(savedF * 100)}%", color = Color.White.copy(alpha = .85f), style = MaterialTheme.typography.labelMedium)
+                        Dot(Color(0xFFC9B8FF)); Text(" Saved ${inr(st.saved)}", color = Color.White.copy(alpha = .85f), style = MaterialTheme.typography.labelMedium)
                         Spacer(Modifier.weight(1f))
-                        Text("Left ${inr(st.net)}", color = Color.White, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                        Text("of ${inr(salary)}", color = Color.White.copy(alpha = .85f), style = MaterialTheme.typography.labelMedium)
                         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = Color.White.copy(alpha = .8f), modifier = Modifier.size(18.dp))
                     }
                 }
+            } else {
+                Text("Spent this month", color = Color.White.copy(alpha = .78f), style = MaterialTheme.typography.bodyMedium)
+                val shown by animateFloatAsState(st.total.toFloat(), tween(380, easing = EaseStd), label = "total")
+                Text(inr(shown.toDouble()), color = Color.White, fontSize = 38.sp, fontWeight = FontWeight.SemiBold)
+            }
+            if (hasPrev) {
+                val diff = st.total - prevSoFar
+                val txt = when {
+                    kotlin.math.abs(diff) < 1 -> "Spent same as ${mShort(prevKey)}"
+                    diff > 0 -> "Spent ${inr(diff)} more than ${mShort(prevKey)}"
+                    else -> "Spent ${inr(-diff)} less than ${mShort(prevKey)}"
+                } + if (isNow) " by this date" else ""
+                Text(
+                    txt, color = Color.White, style = MaterialTheme.typography.labelMedium,
+                    modifier = Modifier.padding(top = 10.dp).clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = .16f))
+                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                )
             }
             if (st.pendingList.isNotEmpty()) {
                 Row(Modifier.padding(top = 10.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
