@@ -258,7 +258,7 @@ private fun Hero(s: AppState, st: MonthStats) {
                 // Overview bar (unchanged): spent / saved / left of salary. Tap for the full breakdown.
                 val spentF = ((st.total + pending) / salary).toFloat().coerceIn(0f, 1f)
                 val savedF = (st.saved / salary).toFloat().coerceIn(0f, 1f - spentF)
-                Column(Modifier.padding(top = 14.dp).clip(RoundedCornerShape(12.dp)).clickable { s.tick(); s.push(Route.MoneyOut(k)) }) {
+                Column(Modifier.padding(top = 14.dp).clickable(indication = null, interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }) { s.tick(); s.push(Route.MoneyOut(k)) }) {
                     Row(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(Color.White.copy(alpha = .18f))) {
                         if (spentF > 0f) Box(Modifier.weight(spentF).fillMaxHeight().background(Color(0xFFFFB38A)))
                         if (savedF > 0f) Box(Modifier.weight(savedF).fillMaxHeight().background(Color(0xFFC9B8FF)))
@@ -267,9 +267,10 @@ private fun Hero(s: AppState, st: MonthStats) {
                     }
                     // Three neat columns under the bar: Spent · Saved · Salary
                     Row(Modifier.fillMaxWidth().padding(top = 10.dp)) {
-                        LegendCol(Color(0xFFFFB38A), "Spent", inr(st.total + pending), Modifier.weight(1f))
-                        LegendCol(Color(0xFFC9B8FF), "Saved", inr(st.saved), Modifier.weight(1f))
-                        LegendCol(null, "Salary", inr(salary), Modifier.weight(1f), end = true)
+                        val pc = { x: Double -> "${Math.round(x / salary * 100)}% of salary" }
+                        LegendCol(Color(0xFFFFB38A), "Spent", inr(st.total + pending), Modifier.weight(1f), pc(st.total + pending))
+                        LegendCol(Color(0xFFC9B8FF), "Saved", inr(st.saved), Modifier.weight(1f), pc(st.saved))
+                        LegendCol(null, "Salary", inr(salary), Modifier.weight(1f), "Left ${Math.round(st.net.coerceAtLeast(0.0) / salary * 100)}%", end = true)
                     }
                 }
             } else {
@@ -307,13 +308,14 @@ private fun Hero(s: AppState, st: MonthStats) {
 }
 
 @Composable
-private fun LegendCol(dot: Color?, label: String, value: String, modifier: Modifier, end: Boolean = false) {
+private fun LegendCol(dot: Color?, label: String, value: String, modifier: Modifier, sub: String? = null, end: Boolean = false) {
     Column(modifier, horizontalAlignment = if (end) Alignment.End else Alignment.Start) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (dot != null) { Dot(dot); Spacer(Modifier.width(5.dp)) }
             Text(label, color = Color.White.copy(alpha = .7f), style = MaterialTheme.typography.labelSmall)
         }
         Text(value, color = Color.White, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        if (sub != null) Text(sub, color = Color.White.copy(alpha = .7f), style = MaterialTheme.typography.labelSmall, maxLines = 1)
     }
 }
 
