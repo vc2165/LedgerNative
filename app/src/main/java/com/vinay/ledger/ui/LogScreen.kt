@@ -253,28 +253,24 @@ private fun Hero(s: AppState, st: MonthStats) {
                 if (isNow && st.net > 0) {
                     val daysLeft = YearMonthDays(k) - dayNow + 1
                     Text("${inr(st.net / daysLeft)} a day for the next $daysLeft day${if (daysLeft > 1) "s" else ""}",
-                        color = Color.White.copy(alpha = .85f), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 2.dp))
+                        color = Color.White.copy(alpha = .85f), style = MaterialTheme.typography.bodyMedium)
                 }
                 // Overview bar (unchanged): spent / saved / left of salary. Tap for the full breakdown.
                 val spentF = ((st.total + pending) / salary).toFloat().coerceIn(0f, 1f)
                 val savedF = (st.saved / salary).toFloat().coerceIn(0f, 1f - spentF)
-                Column(Modifier.padding(top = 20.dp).clip(RoundedCornerShape(12.dp)).clickable { s.tick(); s.push(Route.MoneyOut(k)) }) {
+                Column(Modifier.padding(top = 14.dp).clip(RoundedCornerShape(12.dp)).clickable { s.tick(); s.push(Route.MoneyOut(k)) }) {
                     Row(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(Color.White.copy(alpha = .18f))) {
                         if (spentF > 0f) Box(Modifier.weight(spentF).fillMaxHeight().background(Color(0xFFFFB38A)))
                         if (savedF > 0f) Box(Modifier.weight(savedF).fillMaxHeight().background(Color(0xFFC9B8FF)))
                         val rest = 1f - spentF - savedF
                         if (rest > 0.001f) Spacer(Modifier.weight(rest))
                     }
-                    Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Dot(Color(0xFFFFB38A)); Spacer(Modifier.width(6.dp))
-                        Text("Spent ${inr(st.total + pending)}", color = Color.White.copy(alpha = .9f), style = MaterialTheme.typography.labelMedium, maxLines = 1)
-                        Spacer(Modifier.width(16.dp))
-                        Dot(Color(0xFFC9B8FF)); Spacer(Modifier.width(6.dp))
-                        Text("Saved ${inr(st.saved)}", color = Color.White.copy(alpha = .9f), style = MaterialTheme.typography.labelMedium, maxLines = 1)
-                        Spacer(Modifier.weight(1f))
-                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Breakdown", tint = Color.White.copy(alpha = .8f), modifier = Modifier.size(18.dp))
+                    // Three neat columns under the bar: Spent · Saved · Salary
+                    Row(Modifier.fillMaxWidth().padding(top = 10.dp)) {
+                        LegendCol(Color(0xFFFFB38A), "Spent", inr(st.total + pending), Modifier.weight(1f))
+                        LegendCol(Color(0xFFC9B8FF), "Saved", inr(st.saved), Modifier.weight(1f))
+                        LegendCol(null, "Salary", inr(salary), Modifier.weight(1f), end = true)
                     }
-                    Text("Salary ${inr(salary)}", color = Color.White.copy(alpha = .7f), style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 4.dp))
                 }
             } else {
                 Text("Spent this month", color = Color.White.copy(alpha = .78f), style = MaterialTheme.typography.bodyMedium)
@@ -290,7 +286,7 @@ private fun Hero(s: AppState, st: MonthStats) {
                 } + if (isNow) " by this date" else ""
                 Text(
                     txt, color = Color.White, style = MaterialTheme.typography.labelMedium,
-                    modifier = Modifier.padding(top = 16.dp).clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = .16f))
+                    modifier = Modifier.padding(top = 12.dp).clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = .16f))
                         .padding(horizontal = 10.dp, vertical = 4.dp),
                 )
             }
@@ -307,6 +303,17 @@ private fun Hero(s: AppState, st: MonthStats) {
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun LegendCol(dot: Color?, label: String, value: String, modifier: Modifier, end: Boolean = false) {
+    Column(modifier, horizontalAlignment = if (end) Alignment.End else Alignment.Start) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (dot != null) { Dot(dot); Spacer(Modifier.width(5.dp)) }
+            Text(label, color = Color.White.copy(alpha = .7f), style = MaterialTheme.typography.labelSmall)
+        }
+        Text(value, color = Color.White, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, maxLines = 1)
     }
 }
 
