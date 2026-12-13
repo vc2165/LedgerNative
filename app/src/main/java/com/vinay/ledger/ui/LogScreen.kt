@@ -298,7 +298,7 @@ private fun Hero(s: AppState, st: MonthStats) {
 @Composable
 private fun Dot(c: Color) = Box(Modifier.size(8.dp).clip(RoundedCornerShape(4.dp)).background(c))
 
-/** Today + daily average, then the month's top categories as tappable chips. */
+/** Today (or biggest day) + daily average. */
 @Composable
 private fun QuickStats(s: AppState, st: MonthStats) {
     if (st.es.isEmpty()) return
@@ -309,21 +309,6 @@ private fun QuickStats(s: AppState, st: MonthStats) {
         if (isNow) StatTile("Today", inr(st.es.filter { it.date == today() }.sumOf { it.amount }), Modifier.weight(1f))
         else StatTile("Biggest day", st.es.groupBy { it.date }.maxByOrNull { e -> e.value.sumOf { it.amount } }?.let { "${inr(it.value.sumOf { x -> x.amount })} · ${it.key.takeLast(2).toInt()} ${mShort(st.key)}" } ?: "—", Modifier.weight(1f))
         StatTile("Daily average", inr(st.total / days.coerceAtLeast(1)), Modifier.weight(1f))
-    }
-    val top = st.by.entries.sortedByDescending { it.value }.take(5)
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        top.forEach { (id, v) ->
-            Row(
-                Modifier.clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.surfaceContainerLowest)
-                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(50))
-                    .clickable { s.push(Route.SearchCat(id, st.key)) }.padding(start = 8.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(d.catIcon(id), null, tint = d.catColor(id), modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(6.dp))
-                Text("${d.cat(id).name} ${inr(v)}", style = MaterialTheme.typography.labelLarge)
-            }
-        }
     }
 }
 
