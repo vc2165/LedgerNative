@@ -77,6 +77,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.size
+import com.vinay.ledger.data.inMonth
+import com.vinay.ledger.data.mShort
+import com.vinay.ledger.data.today
 import com.vinay.ledger.AppState
 import com.vinay.ledger.Route
 import com.vinay.ledger.data.Bucket
@@ -188,15 +196,14 @@ private fun MonthLog(s: AppState, k: String, onFab: (Boolean) -> Unit) {
     }
     LazyColumn(flingBehavior = rememberCalmFling(), state = list, contentPadding = PaddingValues(bottom = 96.dp), modifier = Modifier.fillMaxSize()) {
         item(key = "hero") { Hero(s, st) }
-        if (k == thisMonth()) {
-            val notes = monthNotes(s, st)
-            if (notes.isNotEmpty()) item(key = "notes") {
-                SectionCard {
-                    notes.forEachIndexed { i, n ->
-                        if (i > 0) HorizontalDivider(Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .5f))
-                        Text(n, style = MaterialTheme.typography.bodyMedium)
-                    }
-                }
+        item(key = "quick") { QuickStats(s, st) }
+        if (k == thisMonth()) monthInsight(s, st)?.let { line ->
+            item(key = "insight") {
+                Text(
+                    line, style = MaterialTheme.typography.bodyMedium, color = Color(0xFF8A5A00),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
+                        .clip(RoundedCornerShape(14.dp)).background(Color(0xFFFFF3D6)).padding(horizontal = 14.dp, vertical = 10.dp),
+                )
             }
         }
         if (days.isEmpty()) {
@@ -216,65 +223,71 @@ private fun MonthLog(s: AppState, k: String, onFab: (Boolean) -> Unit) {
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Hero(s: AppState, st: MonthStats) {
-    val b = s.data.budgets
+    val d = s.data
+    val k = st.key
+    // Same point last month: up to today's date for the current month, whole month otherwise
+    val prevKey = addMonth(k, -1)
+    val isNow = k == thisMonth()
+    val dayNow = LocalDate.now().dayOfMonth
+    val prevSoFar = remember(d, k) {
+        d.inMonth(prevKey).filter { !isNow || it.date.substring(8).toInt() <= dayNow }.sumOf { it.amount }
+    }
+    val hasPrev = remember(d, k) { d.inMonth(prevKey).isNotEmpty() }
     Surface(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
-        shape = RoundedCornerShape(26.dp),
-        color = Color.Transparent,
+        shape = RoundedCornerShape(26.dp), color = Color.Transparent,
     ) {
-        Column(
-            Modifier.background(Brush.linearGradient(listOf(PurpleDeep, Purple, Color(0xFF6A3FD6)))).padding(20.dp)
-        ) {
+        Column(Modifier.background(Brush.linearGradient(listOf(PurpleDeep, Purple, Color(0xFF6A3FD6)))).padding(20.dp)) {
             Text("Spent this month", color = Color.White.copy(alpha = .78f), style = MaterialTheme.typography.bodyMedium)
             val shown by animateFloatAsState(st.total.toFloat(), tween(380, easing = EaseStd), label = "total")
             Text(inr(shown.toDouble()), color = Color.White, fontSize = 38.sp, fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.height(14.dp))
-            Surface(shape = RoundedCornerShape(18.dp), color = Color.White) {
-                Column(Modifier.padding(14.dp)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                        val f = { used: Double, bud: Double -> if (bud > 0) (used / bud).toFloat() else null }
-                        val of = { bud: Double -> if (bud > 0) "of ${inr(bud)}" else "No budget" }
-                        Meter("Recurring", inr(st.b[Bucket.RECURRING]!!), f(st.b[Bucket.RECURRING]!!, b.recurring), of(b.recurring), Modifier.weight(1f))
-                        Meter("Delivery", inr(st.delivSum), f(st.delivSum, b.delivery), of(b.delivery), Modifier.weight(1f))
-                        Meter("One-offs", inr(st.b[Bucket.ONEOFF]!!), f(st.b[Bucket.ONEOFF]!!, b.oneoff), of(b.oneoff), Modifier.weight(1f))
+            if (hasPrev) {
+                val diff = st.total - prevSoFar
+                val txt = when {
+                    kotlin.math.abs(diff) < 1 -> "Same as ${mShort(prevKey)}" + if (isNow) " by this date" else ""
+                    diff > 0 -> "${inr(diff)} more than ${mShort(prevKey)}" + if (isNow) " by this date" else ""
+                    else -> "${inr(-diff)} less than ${mShort(prevKey)}" + if (isNow) " by this date" else ""
+                }
+                Text(
+                    txt, color = Color.White, style = MaterialTheme.typography.labelMedium,
+                    modifier = Modifier.padding(top = 4.dp).clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = .16f))
+                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                )
+            }
+            // Salary bar: spent / saved / left. Tap for the full money breakdown.
+            val salary = st.inc.salary
+            if (salary > 0) {
+                val pending = st.pendingList.sumOf { it.amount }
+                val spentF = ((st.total + pending) / salary).toFloat().coerceIn(0f, 1f)
+                val savedF = (st.saved / salary).toFloat().coerceIn(0f, 1f - spentF)
+                Column(Modifier.padding(top = 16.dp).clip(RoundedCornerShape(12.dp)).clickable { s.tick(); s.push(Route.MoneyOut(k)) }) {
+                    Row(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(Color.White.copy(alpha = .18f))) {
+                        if (spentF > 0f) Box(Modifier.weight(spentF).fillMaxHeight().background(Color(0xFFFFB38A)))
+                        if (savedF > 0f) Box(Modifier.weight(savedF).fillMaxHeight().background(Color(0xFFC9B8FF)))
+                        val rest = 1f - spentF - savedF
+                        if (rest > 0.001f) Spacer(Modifier.weight(rest))
                     }
-                    HorizontalDivider(Modifier.padding(top = 12.dp, bottom = 4.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .6f))
-                    // Everything leaving your salary this month: expenses + savings/loan + bills not paid yet
-                    val pending = st.pendingList.sumOf { it.amount }
-                    val out = st.total + st.saved + pending
-                    Row(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { s.tick(); s.push(Route.MoneyOut(st.key)) }.padding(vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(Modifier.weight(1f)) {
-                            Text("Total going out", style = MaterialTheme.typography.bodyMedium)
-                            Text(
-                                "Spent ${inr(st.total)} + saved ${inr(st.saved)}" + if (pending > 0) " + bills ${inr(pending)}" else "",
-                                style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline,
-                            )
-                        }
-                        Text(inr(out), fontWeight = FontWeight.SemiBold)
-                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.outline)
+                    Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Dot(Color(0xFFFFB38A)); Text(" Spent ${Math.round(spentF * 100)}%", color = Color.White.copy(alpha = .85f), style = MaterialTheme.typography.labelMedium)
+                        Spacer(Modifier.width(12.dp))
+                        Dot(Color(0xFFC9B8FF)); Text(" Saved ${Math.round(savedF * 100)}%", color = Color.White.copy(alpha = .85f), style = MaterialTheme.typography.labelMedium)
+                        Spacer(Modifier.weight(1f))
+                        Text("Left ${inr(st.net)}", color = Color.White, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = Color.White.copy(alpha = .8f), modifier = Modifier.size(18.dp))
                     }
-                    HorizontalDivider(Modifier.padding(top = 4.dp, bottom = 12.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .6f))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Left after savings" + if (st.bills.isNotEmpty()) " and bills" else "", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                        Text(inr(st.net), fontWeight = FontWeight.SemiBold, color = if (st.net < 0) Bad else Good)
-                    }
-                    if (st.pendingList.isNotEmpty()) {
-                        Spacer(Modifier.height(10.dp))
-                        Muted("Not paid yet, already counted above")
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            st.pendingList.forEach { bill ->
-                                AssistChip(
-                                    onClick = { s.push(Route.EntryEdit(null, preDesc = bill.name, preAmt = bill.amount, preFixed = true)) },
-                                    label = { Text("${bill.name}  ${inr(bill.amount)}") },
-                                )
-                            }
-                        }
+                }
+            }
+            if (st.pendingList.isNotEmpty()) {
+                Row(Modifier.padding(top = 10.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    st.pendingList.forEach { bill ->
+                        Text(
+                            "Due: ${bill.name} ${inr(bill.amount)}", color = Color.White, style = MaterialTheme.typography.labelMedium,
+                            modifier = Modifier.clip(RoundedCornerShape(50)).border(1.dp, Color.White.copy(alpha = .4f), RoundedCornerShape(50))
+                                .clickable { s.push(Route.EntryEdit(null, preDesc = bill.name, preAmt = bill.amount, preFixed = true)) }
+                                .padding(horizontal = 10.dp, vertical = 5.dp),
+                        )
                     }
                 }
             }
@@ -282,37 +295,59 @@ private fun Hero(s: AppState, st: MonthStats) {
     }
 }
 
-private fun monthNotes(s: AppState, st: MonthStats): List<String> {
+@Composable
+private fun Dot(c: Color) = Box(Modifier.size(8.dp).clip(RoundedCornerShape(4.dp)).background(c))
+
+/** Today + daily average, then the month's top categories as tappable chips. */
+@Composable
+private fun QuickStats(s: AppState, st: MonthStats) {
+    if (st.es.isEmpty()) return
     val d = s.data
-    if (st.es.isEmpty()) return emptyList()
-    val today = LocalDate.now().dayOfMonth
-    val n = YearMonthDays(st.key)
-    val out = ArrayList<String>()
-    val rec = st.b[Bucket.RECURRING]!!
-    val bud = d.budgets.recurring
-    if (today >= 5 && rec > 0) {
-        val p = rec / today * n
-        out += "At this pace recurring spend ends near ${inr(p)}" +
-            (if (bud > 0) (if (p > bud) ", ${inr(p - bud)} over budget." else ", ${inr(bud - p)} under budget.") else ".")
+    val isNow = st.key == thisMonth()
+    val days = if (isNow) LocalDate.now().dayOfMonth else YearMonthDays(st.key)
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (isNow) StatTile("Today", inr(st.es.filter { it.date == today() }.sumOf { it.amount }), Modifier.weight(1f))
+        else StatTile("Biggest day", st.es.groupBy { it.date }.maxByOrNull { e -> e.value.sumOf { it.amount } }?.let { "${inr(it.value.sumOf { x -> x.amount })} · ${it.key.takeLast(2).toInt()} ${mShort(st.key)}" } ?: "—", Modifier.weight(1f))
+        StatTile("Daily average", inr(st.total / days.coerceAtLeast(1)), Modifier.weight(1f))
     }
-    if (st.delivN > 0) out += "${st.delivN} delivery order${if (st.delivN > 1) "s" else ""} so far, averaging ${inr(st.delivSum / st.delivN)}."
-    val prev = (1..3).map { d.stats(addMonth(st.key, -it)) }.filter { it.es.isNotEmpty() }
-    if (prev.isNotEmpty() && today >= 10) {
-        val avg = prev.sumOf { it.b[Bucket.RECURRING]!! } / prev.size
-        val p = rec / today * n
-        // Compare the projected month with the usual month, stating both totals and the gap
-        val diff = p - avg
-        val ratio = if (avg > 0) p / avg else 0.0
-        out += "Usual month: ${inr(avg)} recurring (last ${prev.size} month${if (prev.size > 1) "s" else ""} average). " +
-            "This month is heading for ${inr(p)}, " +
-            when {
-                Math.abs(diff) < avg * 0.05 -> "about the same."
-                diff > 0 && ratio >= 1.5 -> "${inr(diff)} more than usual (about ${"%.1f".format(ratio)}×)."
-                diff > 0 -> "${inr(diff)} more than usual."
-                else -> "${inr(-diff)} less than usual."
+    val top = st.by.entries.sortedByDescending { it.value }.take(5)
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        top.forEach { (id, v) ->
+            Row(
+                Modifier.clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.surfaceContainerLowest)
+                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(50))
+                    .clickable { s.push(Route.SearchCat(id, st.key)) }.padding(start = 8.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(d.catIcon(id), null, tint = d.catColor(id), modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("${d.cat(id).name} ${inr(v)}", style = MaterialTheme.typography.labelLarge)
             }
+        }
     }
-    return out
+}
+
+@Composable
+private fun StatTile(label: String, value: String, modifier: Modifier) {
+    Column(modifier.clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainerLowest).padding(horizontal = 14.dp, vertical = 10.dp)) {
+        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+    }
+}
+
+/** One short line: where this month's total is heading vs a usual month. */
+private fun monthInsight(s: AppState, st: MonthStats): String? {
+    val d = s.data
+    val day = LocalDate.now().dayOfMonth
+    if (day < 7 || st.total <= 0) return null
+    val prev = (1..3).map { d.stats(addMonth(st.key, -it)) }.filter { it.es.isNotEmpty() }
+    if (prev.isEmpty()) return null
+    val usual = prev.sumOf { it.total } / prev.size
+    // Fixed bills already paid count once; only the rest is projected forward
+    val fixed = st.b[Bucket.FIXED]!!
+    val p = fixed + (st.total - fixed) / day * YearMonthDays(st.key) + st.pendingList.sumOf { it.amount }
+    fun k(x: Double) = if (x >= 1000) "₹${Math.round(x / 1000)}k" else inr(x)
+    return "Heading for ${k(p)} this month · usual ${k(usual)}"
 }
 
 @Composable

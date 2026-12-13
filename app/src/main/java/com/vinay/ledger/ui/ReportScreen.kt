@@ -156,15 +156,6 @@ private fun MonthReport(s: AppState, k: String) {
             }
         }
         item {
-            SectionCard(title = "Fixed, recurring and one-off") {
-                SplitBar(Bucket.entries.map { (st.b[it] ?: 0.0) to BucketColor[it]!! }, total)
-                Spacer(Modifier.height(6.dp))
-                Bucket.entries.forEach { b ->
-                    KvRow(b.label, inr(st.b[b]!!), dot = BucketColor[b], sub = pct(st.b[b]!!, total)) { s.tick(); s.push(Route.TypeList(k, b)) }
-                }
-            }
-        }
-        item {
             SectionCard(title = "Money in and out") {
                 KvRow("Salary", inr(st.inc.salary), bold = true)
                 if (st.inc.saves.isNotEmpty()) {
@@ -199,6 +190,26 @@ private fun MonthReport(s: AppState, k: String) {
                 KvRow("Orders", st.delivN.toString())
                 KvRow("Total", inr(st.delivSum))
                 KvRow("Average order", if (st.delivN > 0) inr(st.delivSum / st.delivN) else "—")
+            }
+        }
+        item {
+            SectionCard(title = "By type") {
+                SplitBar(Bucket.entries.map { (st.b[it] ?: 0.0) to BucketColor[it]!! }, total)
+                Spacer(Modifier.height(6.dp))
+                Bucket.entries.forEach { b ->
+                    KvRow(b.label, inr(st.b[b]!!), dot = BucketColor[b], sub = pct(st.b[b]!!, total)) { s.tick(); s.push(Route.TypeList(k, b)) }
+                }
+                val bud = d.budgets
+                if (bud.recurring > 0 || bud.delivery > 0 || bud.oneoff > 0) {
+                    HorizontalDivider(Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                    Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        val f = { used: Double, x: Double -> if (x > 0) (used / x).toFloat() else null }
+                        val of = { x: Double -> if (x > 0) "of ${inr(x)}" else "No budget" }
+                        Meter("Recurring", inr(st.b[Bucket.RECURRING]!!), f(st.b[Bucket.RECURRING]!!, bud.recurring), of(bud.recurring), Modifier.weight(1f))
+                        Meter("Delivery", inr(st.delivSum), f(st.delivSum, bud.delivery), of(bud.delivery), Modifier.weight(1f))
+                        Meter("One-offs", inr(st.b[Bucket.ONEOFF]!!), f(st.b[Bucket.ONEOFF]!!, bud.oneoff), of(bud.oneoff), Modifier.weight(1f))
+                    }
+                }
             }
         }
         item {
@@ -364,13 +375,13 @@ fun TypeListScreen(s: AppState, k: String, b: Bucket) {
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun SearchScreen(s: AppState) {
+fun SearchScreen(s: AppState, startCat: String? = null, startMonth: String? = null) {
     val d = s.data
     var q by remember { mutableStateOf("") }
-    var allTime by remember { mutableStateOf(true) }
-    var picked by remember { mutableStateOf(setOf<String>()) }
+    var allTime by remember { mutableStateOf(startCat == null) }
+    var picked by remember { mutableStateOf(if (startCat != null) setOf(startCat) else setOf<String>()) }
     val fr = remember { FocusRequester() }
-    LaunchedEffect(Unit) { kotlinx.coroutines.delay(250); try { fr.requestFocus() } catch (_: Exception) {} }
+    LaunchedEffect(Unit) { if (startCat == null) { kotlinx.coroutines.delay(250); try { fr.requestFocus() } catch (_: Exception) {} } }
     val results = remember(d, q, allTime, picked, s.month) {
         val t = q.trim().lowercase()
         val amt = t.replace(Regex("[₹,]"), "").toDoubleOrNull()

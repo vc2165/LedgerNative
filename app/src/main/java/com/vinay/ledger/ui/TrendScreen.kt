@@ -86,93 +86,64 @@ fun TrendScreen(s: AppState, modifier: Modifier) {
 @Composable
 private fun TrendBody(s: AppState, pad: PaddingValues, ms: List<String>) {
     val d = s.data
-    run {
-        val last = ms.takeLast(6)
-        val s6 = remember(d) { last.map { d.stats(it) } }
-        val cur = thisMonth()
-        val past = last.filter { it != cur }
-        val ps = remember(d) { past.map { d.stats(it) } }
-        val pr = remember(d) { ps.map { d.recurringBy(it) } }
-        val goMonth = { m: String -> s.month = m; s.tab = Tab.REPORT }
+    val last = ms.takeLast(6)
+    val s6 = remember(d) { last.map { d.stats(it) } }
+    val cur = thisMonth()
+    val past = last.filter { it != cur }
+    val ps = remember(d) { past.map { d.stats(it) } }
+    val goMonth = { m: String -> s.month = m; s.tab = Tab.REPORT }
 
-        LazyColumn(flingBehavior = rememberCalmFling(), modifier = Modifier.padding(top = pad.calculateTopPadding()), contentPadding = PaddingValues(bottom = 24.dp)) {
-            item {
-                SectionCard(title = "Recurring spend, month by month") {
-                    Bars(last.map { mShort(it) }, s6.map { it.b[Bucket.RECURRING]!! }, last.indexOf(cur))
-                }
+    LazyColumn(flingBehavior = rememberCalmFling(), modifier = Modifier.padding(top = pad.calculateTopPadding()), contentPadding = PaddingValues(bottom = 24.dp)) {
+        item {
+            SectionCard(title = "Total spent, last ${last.size} months") {
+                Bars(last.map { mShort(it) }, s6.map { it.total }, last.indexOf(cur))
             }
-            item {
-                SectionCard(title = "This month against your average") {
-                    val avgRec = avg(ps.map { it.b[Bucket.RECURRING]!! })
-                    if (ms.contains(cur) && ps.isNotEmpty()) {
-                        val sc = d.stats(cur)
-                        val day = LocalDate.now().dayOfMonth
-                        if (day >= 5) {
-                            val p = sc.b[Bucket.RECURRING]!! / day * YearMonthDays(cur)
-                            val diff = p - avgRec
-                            BigDiff(diff)
-                            Muted("${mLong(cur)} is heading for ${inr(p)} in recurring spending, ${if (diff > 0) "above" else "below"} your average of ${inr(avgRec)} over the last ${ps.size} month${if (ps.size > 1) "s" else ""}.")
-                        } else Muted("It's early in ${mLong(cur)}. From the 5th, this shows how the month compares with your average of ${inr(avgRec)}.")
-                    } else if (ps.size >= 2) {
-                        val ls = ps.last()
-                        val o = avg(ps.dropLast(1).map { it.b[Bucket.RECURRING]!! })
-                        val diff = ls.b[Bucket.RECURRING]!! - o
-                        BigDiff(diff)
-                        Muted("${mLong(past.last())} recurring was ${inr(ls.b[Bucket.RECURRING]!!)}, ${if (diff > 0) "above" else "below"} your earlier average of ${inr(o)}.")
-                    } else Muted("Needs at least two months of history.")
-                }
+        }
+        item {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                val base = if (ps.isNotEmpty()) ps else s6
+                Tile("Average month", inr(avg(base.map { it.total })), Modifier.weight(1f))
+                Tile("Saved per month", inr(avg(base.map { it.saved })), Modifier.weight(1f))
             }
-            item {
-                SectionCard(title = "Best and worst months") {
-                    if (ps.size >= 2) {
-                        val idx = ps.indices.sortedBy { ps[it].b[Bucket.RECURRING]!! }
-                        val lo = idx.first()
-                        val hi = idx.last()
-                        KvRow("Lowest: ${mLong(past[lo])}", inr(ps[lo].b[Bucket.RECURRING]!!), valueColor = Good) { goMonth(past[lo]) }
-                        KvRow("Highest: ${mLong(past[hi])}", inr(ps[hi].b[Bucket.RECURRING]!!), valueColor = Bad) { goMonth(past[hi]) }
-                        val others = pr.filterIndexed { i, _ -> i != hi }
-                        var drv: String? = null
-                        var up = 0.0
-                        pr[hi].forEach { (c, v) -> val u = v - avg(others.map { it[c] ?: 0.0 }); if (u > up) { up = u; drv = c } }
-                        drv?.let { Muted("${mLong(past[hi])} was mostly pushed up by ${d.cat(it).name}, ${inr(up)} more than its usual month.", Modifier.padding(top = 6.dp)) }
-                    } else Muted("Needs at least two months of history.")
-                }
+        }
+        if (ps.size >= 2) item {
+            SectionCard(title = "Highest and lowest") {
+                val hi = ps.indices.maxBy { ps[it].total }
+                val lo = ps.indices.minBy { ps[it].total }
+                KvRow("Highest: ${mLong(past[hi])}", inr(ps[hi].total), valueColor = Bad) { goMonth(past[hi]) }
+                KvRow("Lowest: ${mLong(past[lo])}", inr(ps[lo].total), valueColor = Good) { goMonth(past[lo]) }
             }
-            item {
-                SectionCard(title = "Changes to watch") {
-                    if (pr.size >= 3) {
-                        val l3 = pr.takeLast(3)
-                        Muted("Your last three months: ${past.takeLast(3).joinToString(", ") { mShort(it) }}")
-                        val catsIds = l3.flatMap { it.keys }.distinct()
-                        val ups = ArrayList<Pair<String, List<Double>>>()
-                        val downs = ArrayList<Pair<String, List<Double>>>()
-                        catsIds.forEach { c ->
-                            val v = l3.map { it[c] ?: 0.0 }
-                            if (v[0] < v[1] && v[1] < v[2] && v[2] - v[0] >= 300) ups += c to v
-                            if (v[0] > v[1] && v[1] > v[2] && v[0] - v[2] >= 300) downs += c to v
-                        }
-                        ups.sortByDescending { it.second[2] - it.second[0] }
-                        downs.sortBy { it.second[2] - it.second[0] }
-                        if (ups.isNotEmpty()) { SubHead("Rising every month"); ups.take(4).forEach { (c, v) -> KvRow(d.cat(c).name, v.joinToString(" → ") { inr(it) } + " ▲", valueColor = Bad) } }
-                        if (downs.isNotEmpty()) { SubHead("Falling every month"); downs.take(4).forEach { (c, v) -> KvRow(d.cat(c).name, v.joinToString(" → ") { inr(it) } + " ▼", valueColor = Good) } }
-                        if (ups.isEmpty() && downs.isEmpty()) Muted("No category has gone steadily up or down over these three months.", Modifier.padding(top = 6.dp))
-                    } else Muted("Needs at least three months of history.")
-                }
+        }
+        // Biggest category changes: latest full month vs the months before it
+        if (ps.size >= 2) item {
+            val latest = ps.last()
+            val earlier = ps.dropLast(1)
+            val changes = remember(d) {
+                (latest.by.keys + earlier.flatMap { it.by.keys }).distinct().map { c ->
+                    c to ((latest.by[c] ?: 0.0) - avg(earlier.map { it.by[c] ?: 0.0 }))
+                }.filter { kotlin.math.abs(it.second) >= 300 }.sortedByDescending { kotlin.math.abs(it.second) }.take(4)
             }
-            item {
-                SectionCard(title = "Your averages") {
-                    KvRow("Recurring per month", inr(avg(s6.map { it.b[Bucket.RECURRING]!! })))
-                    KvRow("One-offs per month", inr(avg(s6.map { it.b[Bucket.ONEOFF]!! })))
-                    KvRow("Food delivery per month", "${inr(avg(s6.map { it.delivSum }))}, ${"%.0f".format(avg(s6.map { it.delivN.toDouble() }))} orders")
-                }
-            }
-            item {
-                SectionCard(title = "Month by month") {
-                    MonthTable(last, s6, goMonth)
-                    Muted("Tap a month to open its report.", Modifier.padding(top = 6.dp))
+            SectionCard(title = "${mLong(past.last())} vs your average") {
+                if (changes.isEmpty()) Muted("No big changes. Every category was within ₹300 of usual.")
+                changes.forEach { (c, v) ->
+                    KvRow(d.cat(c).name, (if (v > 0) "▲ " else "▼ ") + inr(kotlin.math.abs(v)), valueColor = if (v > 0) Bad else Good, dot = d.catColor(c))
                 }
             }
         }
+        item {
+            SectionCard(title = "Month by month") {
+                MonthTable(last, s6, goMonth)
+                Muted("Tap a month to open its report.", Modifier.padding(top = 6.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun Tile(label: String, value: String, modifier: Modifier) {
+    Column(modifier.clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainerLowest).padding(horizontal = 14.dp, vertical = 12.dp)) {
+        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value, style = MaterialTheme.typography.titleLarge)
     }
 }
 
@@ -212,8 +183,7 @@ private fun Bars(labels: List<String>, values: List<Double>, highlight: Int) {
 @Composable
 private fun MonthTable(months: List<String>, st: List<MonthStats>, goMonth: (String) -> Unit) {
     val rows: List<Pair<String, (MonthStats) -> Double>> = listOf(
-        "Total spent" to { it.total }, "Fixed" to { it.b[Bucket.FIXED]!! }, "Recurring" to { it.b[Bucket.RECURRING]!! },
-        "One-offs" to { it.b[Bucket.ONEOFF]!! }, "Food, all" to { it.food }, "Swiggy and Zomato" to { it.delivSum },
+        "Total spent" to { it.total }, "Food, all" to { it.food }, "Swiggy and Zomato" to { it.delivSum },
         "Office transport" to { it.officeT }, "Physio transport" to { it.physioT }, "Groceries" to { it.grocery },
         "Electricity and laundry" to { it.elecLaundry }, "Recharges" to { it.recharge }, "Saved" to { it.saved },
         "Left after savings" to { it.net },
