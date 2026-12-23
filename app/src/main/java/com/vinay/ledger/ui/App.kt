@@ -2,6 +2,10 @@
 
 package com.vinay.ledger.ui
 
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -146,20 +150,7 @@ private fun MainTabs(s: AppState) {
                 )
             }
         },
-        bottomBar = {
-            NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest, tonalElevation = 0.dp) {
-                TABS.forEach { t ->
-                    NavigationBarItem(
-                        selected = s.tab == t.tab,
-                        onClick = {
-                            if (s.tab != t.tab) { s.tick("tick"); s.tab = t.tab }
-                        },
-                        icon = { Icon(if (s.tab == t.tab) t.on else t.off, null) },
-                        label = { Text(t.label) },
-                    )
-                }
-            }
-        },
+        bottomBar = { CompactTabBar(s) },
     ) { pad ->
         val mod = Modifier.padding(bottom = pad.calculateBottomPadding())
         AnimatedContent(
@@ -237,6 +228,39 @@ private fun CardSettings(s: AppState) {
                 else -> com.vinay.cardvault.ui.SettingsScreen(st, onBack = { s.pop() }, title = "Card settings")
             }
             androidx.compose.material3.SnackbarHost(st.snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 16.dp))
+        }
+    }
+}
+
+
+/** Slimmer bottom bar than Android's default (about 64dp instead of 80dp), same look. */
+@Composable
+private fun CompactTabBar(s: AppState) {
+    androidx.compose.material3.Surface(color = MaterialTheme.colorScheme.surfaceContainerLowest) {
+        androidx.compose.foundation.layout.Row(
+            Modifier.fillMaxWidth().navigationBarsPadding().height(64.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TABS.forEach { t ->
+                val sel = s.tab == t.tab
+                val pill by androidx.compose.animation.animateColorAsState(
+                    if (sel) MaterialTheme.colorScheme.secondaryContainer else androidx.compose.ui.graphics.Color.Transparent, label = "pill")
+                androidx.compose.foundation.layout.Column(
+                    Modifier.weight(1f).fillMaxHeight().clickable(
+                        interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null,
+                    ) { if (!sel) { s.tick("tick"); s.tab = t.tab } },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
+                ) {
+                    Box(Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(50)).background(pill).padding(horizontal = 18.dp, vertical = 3.dp)) {
+                        Icon(if (sel) t.on else t.off, null, Modifier.size(22.dp),
+                            tint = if (sel) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Text(t.label, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 3.dp),
+                        color = if (sel) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontWeight = if (sel) androidx.compose.ui.text.font.FontWeight.SemiBold else null)
+                }
+            }
         }
     }
 }
