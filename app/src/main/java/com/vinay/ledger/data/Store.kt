@@ -46,6 +46,9 @@ class Store(private val ctx: Context) {
     var remindMinute: Int
         get() = prefs.getInt("remindMinute", 30)
         set(v) = prefs.edit().putInt("remindMinute", v).apply()
+    var summaryDismissed: String
+        get() = prefs.getString("summaryDismissed", "") ?: ""
+        set(v) = prefs.edit().putString("summaryDismissed", v).apply()
 }
 
 /* ---------- Formatting ---------- */

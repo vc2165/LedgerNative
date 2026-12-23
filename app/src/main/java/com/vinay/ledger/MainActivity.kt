@@ -33,6 +33,7 @@ enum class Tab { LOG, REPORT, TREND, SETTINGS }
 sealed interface Route {
     data class EntryEdit(val id: String?, val preDesc: String? = null, val preAmt: Double? = null, val preFixed: Boolean = false) : Route
     data object Search : Route
+    data object Calendar : Route
     data class SearchCat(val cat: String, val month: String) : Route
     data class MoneyOut(val month: String) : Route
     data class TypeList(val month: String, val bucket: com.vinay.ledger.data.Bucket) : Route
@@ -59,6 +60,9 @@ class AppState(val store: Store, private val activity: MainActivity) {
     var remindOn by mutableStateOf(store.remindOn)
     var remindHour by mutableStateOf(store.remindHour)
     var remindMinute by mutableStateOf(store.remindMinute)
+    var summaryDismissed by mutableStateOf(store.summaryDismissed)
+        private set
+    fun dismissSummary(k: String) { summaryDismissed = k; store.summaryDismissed = k }
 
     fun update(f: (LedgerData) -> LedgerData) {
         data = f(data)

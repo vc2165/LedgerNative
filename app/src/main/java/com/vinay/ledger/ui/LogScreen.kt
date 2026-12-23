@@ -36,6 +36,7 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -143,6 +144,7 @@ fun MonthBar(s: AppState, scroll: androidx.compose.material3.TopAppBarScrollBeha
         actions = {
             IconButton(onClick = { shiftMonth(s, -1) }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Previous month") }
             IconButton(onClick = { shiftMonth(s, 1) }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Next month") }
+            if (search) IconButton(onClick = { s.push(Route.Calendar) }) { Icon(Icons.Outlined.CalendarMonth, "Calendar") }
             if (search) IconButton(onClick = { s.push(Route.Search) }) { Icon(Icons.Filled.Search, "Search") }
         },
         scrollBehavior = scroll,
@@ -196,6 +198,9 @@ private fun MonthLog(s: AppState, k: String, onFab: (Boolean) -> Unit) {
     }
     LazyColumn(flingBehavior = rememberCalmFling(), state = list, contentPadding = PaddingValues(bottom = 96.dp), modifier = Modifier.fillMaxSize()) {
         item(key = "hero") { Hero(s, st) }
+        if (k == thisMonth() && LocalDate.now().dayOfMonth <= 7 && s.summaryDismissed != addMonth(k, -1) && d.inMonth(addMonth(k, -1)).isNotEmpty()) {
+            item(key = "summary") { MonthSummaryCard(s, addMonth(k, -1)) }
+        }
         item(key = "quick") { QuickStats(s, st) }
         if (k == thisMonth()) monthInsight(s, st)?.let { line ->
             item(key = "insight") {

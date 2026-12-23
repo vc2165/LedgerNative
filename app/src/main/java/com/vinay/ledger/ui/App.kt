@@ -106,6 +106,7 @@ private fun RouteScreen(s: AppState, r: Route) {
     when (r) {
         is Route.EntryEdit -> EntryScreen(s, r)
         Route.Search -> SearchScreen(s)
+        Route.Calendar -> CalendarScreen(s)
         is Route.SearchCat -> SearchScreen(s, r.cat, r.month)
         is Route.MoneyOut -> MoneyOutScreen(s, r.month)
         is Route.TypeList -> TypeListScreen(s, r.month, r.bucket)

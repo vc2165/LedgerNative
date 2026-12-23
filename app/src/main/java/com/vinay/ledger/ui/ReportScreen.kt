@@ -89,6 +89,7 @@ import com.vinay.ledger.data.mFull
 import com.vinay.ledger.data.pct
 import com.vinay.ledger.data.resolve
 import com.vinay.ledger.data.stats
+import com.vinay.ledger.data.inMonth
 
 val BucketColor = mapOf(Bucket.FIXED to CFixed, Bucket.RECURRING to Purple, Bucket.ONEOFF to COneoff)
 
@@ -132,29 +133,10 @@ private fun MonthReport(s: AppState, k: String) {
     }
     val total = st.total
     val cats = st.by.entries.sortedByDescending { it.value }
-    val top = cats.take(6).map { Triple(d.cat(it.key).name, it.value, d.catColor(it.key)) }.toMutableList()
-    if (cats.size > 6) top += Triple("Everything else", cats.drop(6).sumOf { it.value }, Color(0xFFC9CCC6))
     var full by remember { mutableStateOf(false) }
 
     LazyColumn(flingBehavior = rememberCalmFling(), contentPadding = PaddingValues(bottom = 24.dp), modifier = Modifier.fillMaxSize()) {
-        item {
-            SectionCard {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Donut(top.map { it.second to it.third }, total, Modifier.size(150.dp))
-                    Spacer(Modifier.width(18.dp))
-                    Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                        top.forEach { (nm, v, col) ->
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Box(Modifier.size(9.dp).clip(CircleShape).background(col))
-                                Spacer(Modifier.width(8.dp))
-                                Text(nm, Modifier.weight(1f), fontSize = 13.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(pct(v, total), fontSize = 13.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                        }
-                    }
-                }
-            }
-        }
+        item { CategoryCards(s, st, k) }
         item {
             SectionCard(title = "Money in and out") {
                 KvRow("Salary", inr(st.inc.salary), bold = true)
@@ -263,6 +245,62 @@ private fun MoneyHead(t: String) = Text(
     t, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
     modifier = Modifier.padding(top = 10.dp, bottom = 0.dp),
 )
+
+/** Total spent with change vs last month, one stacked bar, then a card per category. */
+@Composable
+private fun CategoryCards(s: AppState, st: MonthStats, k: String) {
+    val d = s.data
+    val total = st.total
+    val prevKey = com.vinay.ledger.data.addMonth(k, -1)
+    val prevTotal = remember(d, k) { d.inMonth(prevKey).sumOf { it.amount } }
+    val cats = st.by.entries.sortedByDescending { it.value }
+    SectionCard {
+        Text("Total spent in ${mLong(k)}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(verticalAlignment = Alignment.Bottom) {
+            Text(inr(total), style = MaterialTheme.typography.headlineMedium)
+            if (prevTotal > 0) {
+                val diff = total - prevTotal
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    (if (diff >= 0) "▲ " else "▼ ") + inr(kotlin.math.abs(diff)) + " vs ${mShort(prevKey)}",
+                    color = if (diff > 0) Bad else Good, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(bottom = 4.dp),
+                )
+            }
+        }
+        // one bar showing how the total splits across categories
+        val top = cats.take(4)
+        val rest = cats.drop(4).sumOf { it.value }
+        Row(Modifier.fillMaxWidth().padding(top = 10.dp).height(10.dp).clip(RoundedCornerShape(5.dp)), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            top.forEach { (id, v) -> Box(Modifier.weight((v / total).toFloat().coerceAtLeast(0.005f)).fillMaxHeight().background(d.catColor(id))) }
+            if (rest > 0) Box(Modifier.weight((rest / total).toFloat().coerceAtLeast(0.005f)).fillMaxHeight().background(Color(0xFFD3D1C7)))
+        }
+        Muted("${cats.size} categories · ${st.es.size} expenses", Modifier.padding(top = 6.dp))
+        HorizontalDivider(Modifier.padding(vertical = 12.dp), color = MaterialTheme.colorScheme.outlineVariant)
+        cats.forEach { (id, v) ->
+            val share = (v / total).toFloat()
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { s.push(Route.SearchCat(id, k)) }.padding(vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                CatAvatar(d.catIcon(id), d.catColor(id), 38)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Row {
+                        Text(d.cat(id).name, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(inr(v), fontWeight = FontWeight.SemiBold)
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 5.dp)) {
+                        Box(Modifier.weight(1f).height(5.dp).clip(RoundedCornerShape(3.dp)).background(MaterialTheme.colorScheme.surfaceContainer)) {
+                            Box(Modifier.fillMaxWidth(share.coerceIn(0.01f, 1f)).fillMaxHeight().background(d.catColor(id)))
+                        }
+                        Text("${Math.round(share * 100)}%", Modifier.width(40.dp), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.End)
+                    }
+                }
+            }
+        }
+    }
+}
 
 @Composable
 fun SubHead(t: String) = Text(t, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 16.dp, bottom = 4.dp))
