@@ -128,14 +128,18 @@ fun SettingsScreen(s: AppState, modifier: Modifier) {
     val ctx = LocalContext.current
     val act = ctx as MainActivity
     var confirmRestore by remember { mutableStateOf<LedgerData?>(null) }
+    var restoreCards by remember { mutableStateOf<JSONObject?>(null) }
+    var withCards by remember { mutableStateOf(true) }
     var wipe by remember { mutableStateOf(false) }
 
     val backupLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri: Uri? ->
         if (uri != null) try {
             ctx.contentResolver.openOutputStream(uri)?.use {
-                it.write(JSONObject().put("app", "ledger").put("v", 2).put("saved", System.currentTimeMillis()).put("data", s.data.toJson()).toString().toByteArray())
+                it.write(JSONObject().put("app", "ledger").put("v", 2).put("saved", System.currentTimeMillis()).put("data", s.data.toJson())
+                    // Cards ride along still encrypted with the master password (no unlock needed)
+                    .apply { act.cards.state.file.read()?.let { put("cards", it) } }.toString().toByteArray())
             }
-            s.toast("Backup saved")
+            s.toast(if (act.cards.state.file.exists()) "Backup saved, with your cards" else "Backup saved")
         } catch (e: Exception) { s.toast("Couldn't save: ${e.message}") }
     }
     val restoreLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
@@ -143,7 +147,11 @@ fun SettingsScreen(s: AppState, modifier: Modifier) {
             val txt = ctx.contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) } ?: ""
             val j = JSONObject(txt)
             if (j.optString("app") != "ledger" || j.optJSONObject("data") == null) s.toast("That file is not a Ledger backup")
-            else confirmRestore = parseData(j.getJSONObject("data"))
+            else {
+                restoreCards = j.optJSONObject("cards")?.takeIf { com.vinay.cardvault.data.VaultCrypto.isBackup(it) }
+                withCards = true
+                confirmRestore = parseData(j.getJSONObject("data"))
+            }
         } catch (e: Exception) { s.toast("That file is not a Ledger backup") }
     }
 
@@ -186,7 +194,7 @@ fun SettingsScreen(s: AppState, modifier: Modifier) {
                     NavRow("Export to Excel", if (d.entries.isNotEmpty()) "One month or all months" else "Nothing to export yet", Icons.Outlined.TableChart) {
                         if (d.entries.isNotEmpty()) s.push(Route.Export)
                     }
-                    NavRow("Save a backup", "A file you can keep in Google Drive", Icons.Outlined.Backup) {
+                    NavRow("Save a backup", "Expenses and cards in one file (cards stay locked with your master password)", Icons.Outlined.Backup) {
                         act.pickingFile = true; backupLauncher.launch("ledger-backup-${today()}.json")
                     }
                     NavRow("Restore a backup", "Also moves your data over from the old Ledger app", Icons.Outlined.Restore) {
@@ -222,9 +230,26 @@ fun SettingsScreen(s: AppState, modifier: Modifier) {
         AlertDialog(
             onDismissRequest = { confirmRestore = null },
             title = { Text("Restore this backup?") },
-            text = { Text("It contains ${nd.entries.size} expenses. Everything in Ledger now will be replaced.") },
+            text = {
+                Column {
+                    Text("It contains ${nd.entries.size} expenses. Everything in Ledger now will be replaced.")
+                    if (restoreCards != null) Row(
+                        Modifier.fillMaxWidth().padding(top = 12.dp).clip(RoundedCornerShape(10.dp)).clickable { withCards = !withCards },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        androidx.compose.material3.Checkbox(withCards, { withCards = it })
+                        Text("Also restore my cards. They open with the master password you had when this backup was saved.", style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            },
             confirmButton = { TextButton(onClick = {
-                s.replaceAll(nd); s.month = nd.monthsWithData().lastOrNull() ?: thisMonth(); confirmRestore = null; s.toast("Backup restored")
+                s.replaceAll(nd); s.month = nd.monthsWithData().lastOrNull() ?: thisMonth(); confirmRestore = null
+                val cb = restoreCards
+                if (cb != null && withCards) {
+                    val cs = act.cards.state
+                    cs.lock(); cs.file.write(cb)
+                    s.toast("Backup restored, with your cards")
+                } else s.toast("Backup restored")
             }) { Text("Restore", color = Bad) } },
             dismissButton = { TextButton(onClick = { confirmRestore = null }) { Text("Cancel") } },
         )
