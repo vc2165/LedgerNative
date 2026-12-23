@@ -2,6 +2,7 @@
 
 package com.vinay.ledger.ui
 
+import androidx.compose.material.icons.outlined.CreditCard
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -177,6 +178,9 @@ fun SettingsScreen(s: AppState, modifier: Modifier) {
                 }
             }
             item {
+                SectionCard(title = "Cards") {
+                    NavRow("Card settings", "Due-date reminders, fingerprint, master password, card backup", Icons.Outlined.CreditCard) { s.push(Route.CardSettings) }
+                }
                 SectionCard(title = "Your data") {
                     NavRow("Import from Excel", "Paste rows copied from your sheet", Icons.Outlined.ContentPaste) { s.push(Route.Import) }
                     NavRow("Export to Excel", if (d.entries.isNotEmpty()) "One month or all months" else "Nothing to export yet", Icons.Outlined.TableChart) {

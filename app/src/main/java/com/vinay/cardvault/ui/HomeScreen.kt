@@ -105,8 +105,6 @@ fun HomeScreen(st: AppState) {
                         Text("My Cards", color = TextC, fontSize = 28.sp, fontWeight = FontWeight.Bold)
                         Text("${v.cards.size} card${if (v.cards.size == 1) "" else "s"} · encrypted on this phone", color = Muted, fontSize = 13.sp)
                     }
-                    IconAction(Icons.Outlined.Settings, "Settings") { st.push(Route.Settings) }
-                    Spacer(Modifier.width(8.dp))
                     IconAction(Icons.Outlined.Lock, "Lock") { st.haptic("tap"); st.lock() }
                 }
             }

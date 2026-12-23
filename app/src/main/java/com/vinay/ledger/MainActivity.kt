@@ -35,6 +35,7 @@ sealed interface Route {
     data object Search : Route
     data object Calendar : Route
     data object Trend : Route
+    data object CardSettings : Route
     data class SearchCat(val cat: String, val month: String) : Route
     data class MoneyOut(val month: String) : Route
     data class TypeList(val month: String, val bucket: com.vinay.ledger.data.Bucket) : Route

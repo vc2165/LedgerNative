@@ -43,7 +43,7 @@ import java.time.ZoneId
 import java.util.Locale
 
 @Composable
-fun SettingsScreen(st: AppState) {
+fun SettingsScreen(st: AppState, onBack: () -> Unit = { st.pop() }, title: String = "Settings") {
     val scope = rememberCoroutineScope()
     var importBlob by remember { mutableStateOf<JSONObject?>(null) }
     var importPw by remember { mutableStateOf("") }
@@ -53,7 +53,7 @@ fun SettingsScreen(st: AppState) {
     val lb = st.vault.meta.lastBackup
 
     Column(Modifier.fillMaxSize()) {
-        TopBar("Settings", onBack = { st.pop() })
+        TopBar(title, onBack = onBack)
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState(), flingBehavior = rememberCalmFling()).navigationBarsPadding().padding(horizontal = 16.dp)) {
             SectionTitle("Payment reminders")
             PanelBox {

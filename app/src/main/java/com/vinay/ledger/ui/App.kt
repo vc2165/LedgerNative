@@ -2,6 +2,8 @@
 
 package com.vinay.ledger.ui
 
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
@@ -111,6 +113,7 @@ private fun RouteScreen(s: AppState, r: Route) {
         Route.Search -> SearchScreen(s)
         Route.Calendar -> CalendarScreen(s)
         Route.Trend -> TrendScreen(s, Modifier, back = true)
+        Route.CardSettings -> CardSettings(s)
         is Route.SearchCat -> SearchScreen(s, r.cat, r.month)
         is Route.MoneyOut -> MoneyOutScreen(s, r.month)
         is Route.TypeList -> TypeListScreen(s, r.month, r.bucket)
@@ -170,7 +173,7 @@ private fun MainTabs(s: AppState) {
             when (tab) {
                 Tab.LOG -> LogScreen(s, mod) { fabExpanded = it }
                 Tab.REPORT -> ReportScreen(s, mod)
-                Tab.CARDS -> CardsTab(ctx as com.vinay.ledger.MainActivity, mod.consumeWindowInsets(pad))
+                Tab.CARDS -> CardsTab(ctx as com.vinay.ledger.MainActivity, mod.consumeWindowInsets(androidx.compose.foundation.layout.PaddingValues(bottom = pad.calculateBottomPadding())))
                 Tab.SETTINGS -> SettingsScreen(s, mod)
             }
         }
@@ -207,5 +210,32 @@ private fun CardsTab(act: com.vinay.ledger.MainActivity, modifier: Modifier) {
     }
     Box(modifier.fillMaxSize()) {
         com.vinay.cardvault.ui.CardVaultTheme { com.vinay.cardvault.ui.CardVaultApp(st) }
+    }
+}
+
+
+/** Card settings, opened from Ledger's Settings. Unlock first if the cards are locked. */
+@Composable
+private fun CardSettings(s: AppState) {
+    val act = androidx.compose.ui.platform.LocalContext.current as com.vinay.ledger.MainActivity
+    val st = act.cards.state
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        act.window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+        onDispose { st.stack.clear(); act.window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE) }
+    }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(300)
+        if (st.session == null && st.file.exists() && st.bio && !st.showPasswordForm) st.bioUnlock()
+    }
+    BackHandler(enabled = st.stack.isNotEmpty()) { st.popNow() }
+    com.vinay.cardvault.ui.CardVaultTheme {
+        Box(Modifier.fillMaxSize().background(com.vinay.cardvault.ui.Bg)) {
+            when {
+                st.session == null -> com.vinay.cardvault.ui.LockScreen(st)
+                st.stack.lastOrNull() == com.vinay.cardvault.Route.ChangePassword -> com.vinay.cardvault.ui.ChangePasswordScreen(st)
+                else -> com.vinay.cardvault.ui.SettingsScreen(st, onBack = { s.pop() }, title = "Card settings")
+            }
+            androidx.compose.material3.SnackbarHost(st.snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 16.dp))
+        }
     }
 }
