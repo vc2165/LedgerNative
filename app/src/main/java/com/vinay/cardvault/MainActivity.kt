@@ -60,9 +60,9 @@ sealed interface Route {
 }
 
 /** Everything the screens need. The vault key exists only while unlocked. */
-class AppState(private val act: MainActivity) {
-    val prefs = Prefs(act)
-    val file = VaultFile(act)
+class AppState(private val act: CardHost) {
+    val prefs = Prefs(act.act)
+    val file = VaultFile(act.act)
     var session by mutableStateOf<Session?>(null)
         private set
     val stack = mutableStateListOf<Route>()
@@ -112,7 +112,7 @@ class AppState(private val act: MainActivity) {
         session = s
         lockMessage = ""; showPasswordForm = false
         bump()
-        Reminders.update(act, s.vault, prefs)
+        Reminders.update(act.act, s.vault, prefs)
         maybeOfferBio()
     }
 
@@ -126,13 +126,13 @@ class AppState(private val act: MainActivity) {
         val n = s.with(f(s.vault))
         session = n
         persist(n)
-        if (remind) Reminders.update(act, n.vault, prefs)
+        if (remind) Reminders.update(act.act, n.vault, prefs)
     }
 
     /** New vault (or a new password for the current one). */
     fun install(s: Session) {
         val first = session == null
-        session = s; persist(s); bump(); Reminders.update(act, s.vault, prefs)
+        session = s; persist(s); bump(); Reminders.update(act.act, s.vault, prefs)
         if (first) maybeOfferBio()
     }
 
@@ -154,7 +154,7 @@ class AppState(private val act: MainActivity) {
         prefs.bioAsked = false
         prefs.remindOn = false; remindOn = false
         prefs.statement = false; statement = false
-        Reminders.clear(act)
+        Reminders.clear(act.act)
     }
 
     /* ---------- auto-lock ---------- */
@@ -180,9 +180,9 @@ class AppState(private val act: MainActivity) {
     fun setReminderPrefs(on: Boolean = remindOn, stmt: Boolean = statement, before: Int = daysBefore, day: Boolean = onDay, h: Int = hour) {
         remindOn = on; statement = stmt; daysBefore = before; onDay = day; hour = h
         prefs.remindOn = on; prefs.statement = stmt; prefs.daysBefore = before; prefs.onDay = day; prefs.hour = h
-        session?.let { Reminders.update(act, it.vault, prefs) }
+        session?.let { Reminders.update(act.act, it.vault, prefs) }
     }
-    fun testReminder() = Reminders.test(act)
+    fun testReminder() = Reminders.test(act.act)
 
     /** Asks for notification permission when needed, then turns a reminder kind on. */
     fun enableReminders(statementKind: Boolean, done: (Boolean) -> Unit = {}) {
@@ -225,60 +225,43 @@ class AppState(private val act: MainActivity) {
     fun cardById(id: String): Card? = vault.cards.firstOrNull { it.id == id }
 }
 
-class MainActivity : FragmentActivity() {
-    lateinit var state: AppState
+/** Card Vault's phone features, hosted inside Ledger's own activity (the Cards tab). */
+class CardHost(val act: FragmentActivity) {
+    val state: AppState by lazy { AppState(this) }
+
     private var hiddenAt = 0L
     private var picking = false
     private val handler = Handler(Looper.getMainLooper())
 
     private var permCb: ((Boolean) -> Unit)? = null
-    private val permLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+    private val permLauncher = act.registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         picking = false; permCb?.invoke(ok); permCb = null
     }
     private var openCb: ((JSONObject?) -> Unit)? = null
-    private val openLauncher = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+    private val openLauncher = act.registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         val cb = openCb; openCb = null
         if (uri == null) { cb?.invoke(null); return@registerForActivityResult }
         val o = try {
-            contentResolver.openInputStream(uri)?.use { JSONObject(it.readBytes().toString(Charsets.UTF_8)) }
+            act.contentResolver.openInputStream(uri)?.use { JSONObject(it.readBytes().toString(Charsets.UTF_8)) }
         } catch (_: Exception) { null }
         if (o == null) state.toast("That file is not a valid backup")
         cb?.invoke(o)
     }
     private var saveText = ""
     private var saveCb: ((Boolean) -> Unit)? = null
-    private val saveLauncher = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri: Uri? ->
+    private val saveLauncher = act.registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri: Uri? ->
         val cb = saveCb; saveCb = null
         if (uri == null) { cb?.invoke(false); return@registerForActivityResult }
         val ok = try {
-            contentResolver.openOutputStream(uri, "wt")?.use { it.write(saveText.toByteArray(Charsets.UTF_8)) }; true
+            act.contentResolver.openOutputStream(uri, "wt")?.use { it.write(saveText.toByteArray(Charsets.UTF_8)) }; true
         } catch (e: Exception) { state.toast("Could not save backup: ${e.message}"); false }
         saveText = ""
         cb?.invoke(ok)
     }
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
-        )
-        super.onCreate(savedInstanceState)
-        // No screenshots, and a blank preview in recent apps
-        window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
-        state = AppState(this)
-        setContent { CardVaultTheme { CardVaultApp(state) } }
-        if (state.file.exists() && state.bio) handler.postDelayed({ bioUnlock() }, 350)
-    }
-
-    override fun dispatchTouchEvent(ev: MotionEvent?): Boolean {
-        if (ev?.action == MotionEvent.ACTION_DOWN) state.bump()
-        return super.dispatchTouchEvent(ev)
-    }
-
     // Locks the moment you leave the app (home, recent apps, screen off), except while
     // Card Vault itself has opened a file picker, the share sheet or a permission prompt.
-    override fun onStop() {
-        super.onStop()
+    fun onStop() {
         hiddenAt = SystemClock.elapsedRealtime()
         if (!picking && state.session != null) {
             state.lock()
@@ -287,18 +270,16 @@ class MainActivity : FragmentActivity() {
         }
     }
 
-    override fun onStart() {
-        super.onStart()
-        if (hiddenAt == 0L || picking) return
-        if (state.session == null && state.file.exists() && state.bio && !state.showPasswordForm) handler.postDelayed({ bioUnlock() }, 300)
-    }
+    /** Bumped every time the app comes back, so the Cards tab can ask for the fingerprint again. */
+    var startCount by mutableStateOf(0)
+    fun onStart() { if (!picking) startCount++ }
 
     /* ---------- haptics ---------- */
 
     fun haptic(level: String, kind: String) {
         if (level == "off") return
         if (level == "medium") {
-            val vib = getSystemService(Vibrator::class.java) ?: return
+            val vib = act.getSystemService(Vibrator::class.java) ?: return
             try {
                 if (kind == "error") vib.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 18, 50, 18), -1))
                 else vib.vibrate(VibrationEffect.createOneShot(if (kind == "success") 24 else 16, VibrationEffect.DEFAULT_AMPLITUDE))
@@ -311,13 +292,13 @@ class MainActivity : FragmentActivity() {
             kind == "error" -> if (Build.VERSION.SDK_INT >= 30) HapticFeedbackConstants.REJECT else HapticFeedbackConstants.LONG_PRESS
             else -> HapticFeedbackConstants.CONTEXT_CLICK
         }
-        window.decorView.performHapticFeedback(c)
+        act.window.decorView.performHapticFeedback(c)
     }
 
     /* ---------- clipboard, sharing, dialer ---------- */
 
     fun copy(text: String, secret: Boolean) {
-        val cm = getSystemService(ClipboardManager::class.java) ?: return
+        val cm = act.getSystemService(ClipboardManager::class.java) ?: return
         val clip = ClipData.newPlainText("Card Vault", text)
         if (secret && Build.VERSION.SDK_INT >= 24) {
             clip.description.extras = PersistableBundle().apply {
@@ -340,12 +321,12 @@ class MainActivity : FragmentActivity() {
     fun shareText(title: String, text: String) {
         picking = true
         val send = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_SUBJECT, title); putExtra(Intent.EXTRA_TEXT, text) }
-        startActivity(Intent.createChooser(send, "Share card details"))
+        act.startActivity(Intent.createChooser(send, "Share card details"))
         handler.postDelayed({ picking = false }, 1500)
     }
 
     fun dial(number: String) {
-        try { startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + number.filter { it.isDigit() || it == '+' }))) } catch (_: Exception) {}
+        try { act.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + number.filter { it.isDigit() || it == '+' }))) } catch (_: Exception) {}
     }
 
     /* ---------- files ---------- */
@@ -362,7 +343,7 @@ class MainActivity : FragmentActivity() {
 
     fun notificationPermission(cb: (Boolean) -> Unit) {
         if (Build.VERSION.SDK_INT < 33 ||
-            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+            ContextCompat.checkSelfPermission(act, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
         ) { cb(true); return }
         picking = true; permCb = cb
         permLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
@@ -371,11 +352,11 @@ class MainActivity : FragmentActivity() {
     /* ---------- fingerprint ---------- */
 
     fun bioAvailable(): Boolean =
-        BiometricManager.from(this).canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG) == BiometricManager.BIOMETRIC_SUCCESS
+        BiometricManager.from(act).canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG) == BiometricManager.BIOMETRIC_SUCCESS
 
     private fun prompt(title: String, subtitle: String, negative: String, cipher: javax.crypto.Cipher, onOk: (javax.crypto.Cipher) -> Unit, onFail: (Int, String) -> Unit) {
         picking = true
-        val p = BiometricPrompt(this, ContextCompat.getMainExecutor(this), object : BiometricPrompt.AuthenticationCallback() {
+        val p = BiometricPrompt(act, ContextCompat.getMainExecutor(act), object : BiometricPrompt.AuthenticationCallback() {
             override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
                 handler.postDelayed({ picking = false }, 800)
                 val c = result.cryptoObject?.cipher

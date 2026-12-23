@@ -2,6 +2,7 @@
 
 package com.vinay.ledger.ui
 
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -148,8 +149,7 @@ private fun MainTabs(s: AppState) {
                     NavigationBarItem(
                         selected = s.tab == t.tab,
                         onClick = {
-                            if (t.tab == Tab.CARDS) { s.tick("tick"); ctx.startActivity(android.content.Intent(ctx, com.vinay.cardvault.MainActivity::class.java)) }
-                            else if (s.tab != t.tab) { s.tick("tick"); s.tab = t.tab }
+                            if (s.tab != t.tab) { s.tick("tick"); s.tab = t.tab }
                         },
                         icon = { Icon(if (s.tab == t.tab) t.on else t.off, null) },
                         label = { Text(t.label) },
@@ -170,7 +170,7 @@ private fun MainTabs(s: AppState) {
             when (tab) {
                 Tab.LOG -> LogScreen(s, mod) { fabExpanded = it }
                 Tab.REPORT -> ReportScreen(s, mod)
-                Tab.CARDS -> ReportScreen(s, mod)
+                Tab.CARDS -> CardsTab(ctx as com.vinay.ledger.MainActivity, mod.consumeWindowInsets(pad))
                 Tab.SETTINGS -> SettingsScreen(s, mod)
             }
         }
@@ -187,5 +187,25 @@ private fun LockScreen(onUnlock: () -> Unit) {
             Spacer(Modifier.height(24.dp))
             Button(onClick = onUnlock) { Text("Unlock") }
         }
+    }
+}
+
+
+/** Card Vault, living inside Ledger's Cards tab. Asks for the fingerprint when opened while locked. */
+@Composable
+private fun CardsTab(act: com.vinay.ledger.MainActivity, modifier: Modifier) {
+    val host = act.cards
+    val st = host.state
+    // No screenshots while card details are on screen
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        act.window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+        onDispose { act.window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE) }
+    }
+    androidx.compose.runtime.LaunchedEffect(host.startCount) {
+        kotlinx.coroutines.delay(300)
+        if (st.session == null && st.file.exists() && st.bio && !st.showPasswordForm) st.bioUnlock()
+    }
+    Box(modifier.fillMaxSize()) {
+        com.vinay.cardvault.ui.CardVaultTheme { com.vinay.cardvault.ui.CardVaultApp(st) }
     }
 }

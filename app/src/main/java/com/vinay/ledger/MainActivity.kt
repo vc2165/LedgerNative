@@ -109,11 +109,14 @@ class MainActivity : FragmentActivity() {
     private var locked by mutableStateOf(false)
     private var hiddenAt = 0L
     var pickingFile = false
+    lateinit var cards: com.vinay.cardvault.CardHost
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         state = AppState(Store(this), this)
+        cards = com.vinay.cardvault.CardHost(this)
+        if (intent?.getStringExtra("tab") == "cards") state.tab = Tab.CARDS
         locked = state.lockOn
         Reminder.schedule(this)
         setContent {
@@ -127,16 +130,28 @@ class MainActivity : FragmentActivity() {
     override fun onStop() {
         super.onStop()
         hiddenAt = SystemClock.elapsedRealtime()
+        cards.onStop()
     }
 
     override fun onStart() {
         super.onStart()
+        cards.onStart()
         if (hiddenAt > 0 && state.lockOn && !pickingFile && SystemClock.elapsedRealtime() - hiddenAt > 60_000) {
             locked = true
             state.stack.clear()
             window.decorView.post { unlock() }
         }
         pickingFile = false
+    }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        if (intent.getStringExtra("tab") == "cards") { state.stack.clear(); state.tab = Tab.CARDS }
+    }
+
+    override fun dispatchTouchEvent(ev: android.view.MotionEvent?): Boolean {
+        if (ev?.action == android.view.MotionEvent.ACTION_DOWN && state.tab == Tab.CARDS) cards.state.bump()
+        return super.dispatchTouchEvent(ev)
     }
 
     private fun unlock() = authenticate("Unlock Ledger") { locked = false }

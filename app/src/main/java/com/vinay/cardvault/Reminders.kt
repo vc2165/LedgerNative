@@ -123,7 +123,7 @@ object Reminders {
             lockscreenVisibility = android.app.Notification.VISIBILITY_PRIVATE
         })
         val open = PendingIntent.getActivity(
-            ctx, 0, Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+            ctx, 0, Intent(ctx, com.vinay.ledger.MainActivity::class.java).putExtra("tab", "cards").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
             PendingIntent.FLAG_IMMUTABLE,
         )
         val notif = NotificationCompat.Builder(ctx, CHANNEL)
