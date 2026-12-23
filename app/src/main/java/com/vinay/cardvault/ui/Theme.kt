@@ -43,21 +43,7 @@ fun cardBrush(name: String): Brush {
 }
 
 @Composable
-fun CardVaultTheme(content: @Composable () -> Unit) {
-    MaterialTheme(
-        colorScheme = lightColorScheme(
-            primary = Accent, onPrimary = Color.White,
-            secondary = Accent2,
-            background = Bg, onBackground = TextC,
-            surface = Panel, onSurface = TextC,
-            surfaceVariant = Panel2, onSurfaceVariant = Muted,
-            surfaceContainer = Panel, surfaceContainerHigh = Panel2, surfaceContainerHighest = Panel2,
-            outline = Line, outlineVariant = Line,
-            error = Danger,
-        ),
-        content = content,
-    )
-}
+fun CardVaultTheme(content: @Composable () -> Unit) = com.vinay.ledger.ui.LedgerTheme(content)
 
 /** Calmer scrolling, same as Ledger: a flick carries the list about half as far and slows sooner. */
 @Composable

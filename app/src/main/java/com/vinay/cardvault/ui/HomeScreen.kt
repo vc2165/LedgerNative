@@ -1,5 +1,10 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+
 package com.vinay.cardvault.ui
 
+import androidx.compose.material3.IconButton
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -92,21 +97,32 @@ fun HomeScreen(st: AppState) {
         },
     )
 
-    Box(Modifier.fillMaxSize()) {
+    val scroll = androidx.compose.material3.TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    androidx.compose.material3.Scaffold(
+        modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
+        containerColor = Bg,
+        topBar = {
+            androidx.compose.material3.LargeTopAppBar(
+                title = { Text("Cards") },
+                actions = { IconButton(onClick = { st.haptic("tap"); st.lock() }) { Icon(Icons.Outlined.Lock, "Lock cards") } },
+                scrollBehavior = scroll,
+                colors = androidx.compose.material3.TopAppBarDefaults.largeTopAppBarColors(
+                    containerColor = androidx.compose.material3.MaterialTheme.colorScheme.background,
+                    scrolledContainerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainer,
+                ),
+            )
+        },
+        contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
+    ) { pad ->
+    Box(Modifier.fillMaxSize().padding(top = pad.calculateTopPadding())) {
         LazyColumn(
             Modifier.fillMaxSize(),
             flingBehavior = rememberCalmFling(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 110.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item(key = "header") {
-                Row(Modifier.fillMaxWidth().statusBarsPadding().padding(top = 14.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("My Cards", color = TextC, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-                        Text("${v.cards.size} card${if (v.cards.size == 1) "" else "s"} · encrypted on this phone", color = Muted, fontSize = 13.sp)
-                    }
-                    IconAction(Icons.Outlined.Lock, "Lock") { st.haptic("tap"); st.lock() }
-                }
+                Text("${v.cards.size} card${if (v.cards.size == 1) "" else "s"} · encrypted on this phone", color = Muted, fontSize = 13.sp, modifier = Modifier.padding(start = 4.dp))
             }
             item(key = "summary") { Summary(st) }
             item(key = "tools") {
@@ -148,11 +164,13 @@ fun HomeScreen(st: AppState) {
                 )
             }
         }
-        FloatingActionButton(
+        androidx.compose.material3.ExtendedFloatingActionButton(
+            text = { Text("Add card") }, icon = { Icon(Icons.Filled.Add, null) },
             onClick = { st.push(Route.Edit(null)) },
-            containerColor = Accent, contentColor = Color.White, shape = RoundedCornerShape(18.dp),
-            modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(20.dp).size(60.dp),
-        ) { Icon(Icons.Outlined.Add, "Add card", modifier = Modifier.size(28.dp)) }
+            containerColor = Accent, contentColor = Color.White,
+            modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
+        )
+    }
     }
 
     if (st.offerBio) androidx.compose.material3.AlertDialog(

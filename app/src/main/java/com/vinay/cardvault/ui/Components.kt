@@ -1,5 +1,8 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+
 package com.vinay.cardvault.ui
 
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -139,24 +142,31 @@ fun Pill(text: String, color: Color) {
 
 @Composable
 fun TopBar(title: String, onBack: (() -> Unit)? = null, onClose: (() -> Unit)? = null, actions: @Composable RowScope.() -> Unit = {}) {
-    Row(Modifier.fillMaxWidth().statusBarsPadding().padding(start = 4.dp, end = 8.dp, top = 6.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (onBack != null) IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back", tint = TextC) }
-        else Spacer(Modifier.width(12.dp))
-        Text(title, color = TextC, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-        actions()
-        if (onClose != null) IconButton(onClick = onClose) { Icon(Icons.Outlined.Close, "Close", tint = TextC) }
-    }
+    // Same bar as Ledger's inner screens
+    androidx.compose.material3.TopAppBar(
+        title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        navigationIcon = { if (onBack != null) IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
+        actions = {
+            actions()
+            if (onClose != null) IconButton(onClick = onClose) { Icon(Icons.Outlined.Close, "Close") }
+        },
+        colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(containerColor = Bg),
+    )
 }
 
 @Composable
 fun SectionTitle(text: String) {
-    Text(text.uppercase(), color = Muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp,
-        modifier = Modifier.padding(start = 4.dp, top = 20.dp, bottom = 8.dp))
+    Text(text, style = androidx.compose.material3.MaterialTheme.typography.titleMedium, color = TextC,
+        modifier = Modifier.padding(start = 4.dp, top = 18.dp, bottom = 8.dp))
 }
 
 @Composable
 fun PanelBox(modifier: Modifier = Modifier, border: Color = Line, content: @Composable ColumnScope.() -> Unit) {
-    Column(modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Panel).border(1.dp, border, RoundedCornerShape(16.dp)), content = content)
+    // Same white card as Ledger's sections (a coloured border is kept only when one is asked for)
+    androidx.compose.material3.Surface(
+        modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp), color = Panel, shadowElevation = 1.dp,
+        border = if (border != Line) androidx.compose.foundation.BorderStroke(1.dp, border) else null,
+    ) { Column(content = content) }
 }
 
 /** Rows inside a panel with a divider between each: `Rows { row { … }; if (x) row { … } }`. */
@@ -314,10 +324,7 @@ fun ChipButton(text: String, selected: Boolean, modifier: Modifier = Modifier, o
 
 @Composable
 fun IconAction(icon: ImageVector, desc: String, onClick: () -> Unit) {
-    Box(
-        Modifier.size(42.dp).clip(RoundedCornerShape(12.dp)).background(Panel).border(1.dp, Line, RoundedCornerShape(12.dp)).clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) { Icon(icon, desc, tint = TextC, modifier = Modifier.size(20.dp)) }
+    IconButton(onClick = onClick) { Icon(icon, desc) }
 }
 
 @Composable
