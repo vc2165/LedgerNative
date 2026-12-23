@@ -247,7 +247,8 @@ fun SettingsScreen(s: AppState, modifier: Modifier) {
                 val cb = restoreCards
                 if (cb != null && withCards) {
                     val cs = act.cards.state
-                    cs.lock(); cs.file.write(cb)
+                    // Old fingerprint key belongs to the old vault: unlock once with the password, then turn it on again
+                    cs.lock(); cs.file.write(cb); cs.disableBio(); cs.showPasswordForm = true
                     s.toast("Backup restored, with your cards")
                 } else s.toast("Backup restored")
             }) { Text("Restore", color = Bad) } },
