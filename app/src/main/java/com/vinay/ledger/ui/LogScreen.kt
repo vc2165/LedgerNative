@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -202,15 +203,6 @@ private fun MonthLog(s: AppState, k: String, onFab: (Boolean) -> Unit) {
             item(key = "summary") { MonthSummaryCard(s, addMonth(k, -1)) }
         }
         item(key = "quick") { QuickStats(s, st) }
-        if (k == thisMonth()) monthInsight(s, st)?.let { line ->
-            item(key = "insight") {
-                Text(
-                    line, style = MaterialTheme.typography.bodyMedium, color = Color(0xFF8A5A00),
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
-                        .clip(RoundedCornerShape(14.dp)).background(Color(0xFFFFF3D6)).padding(horizontal = 14.dp, vertical = 10.dp),
-                )
-            }
-        }
         if (days.isEmpty()) {
             item(key = "empty") {
                 SectionCard {
@@ -292,7 +284,7 @@ private fun Hero(s: AppState, st: MonthStats) {
                 } + if (isNow) " by this date" else ""
                 Text(
                     txt, color = Color.White, style = MaterialTheme.typography.labelMedium,
-                    modifier = Modifier.padding(top = 12.dp).clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = .16f))
+                    modifier = Modifier.padding(top = 16.dp).clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = .16f))
                         .padding(horizontal = 10.dp, vertical = 4.dp),
                 )
             }
@@ -334,23 +326,42 @@ private fun QuickStats(s: AppState, st: MonthStats) {
     val d = s.data
     val isNow = st.key == thisMonth()
     val days = if (isNow) LocalDate.now().dayOfMonth else YearMonthDays(st.key)
-    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    val heading = if (isNow) monthInsight(s, st) else null
+    // One compact card: Today · Daily avg · Heading for (with dividers), same side margins as the hero
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).clip(RoundedCornerShape(18.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerLowest).height(IntrinsicSize.Min).padding(vertical = 12.dp),
+    ) {
         if (isNow) StatTile("Today", inr(st.es.filter { it.date == today() }.sumOf { it.amount }), Modifier.weight(1f))
-        else StatTile("Biggest day", st.es.groupBy { it.date }.maxByOrNull { e -> e.value.sumOf { it.amount } }?.let { "${inr(it.value.sumOf { x -> x.amount })} · ${it.key.takeLast(2).toInt()} ${mShort(st.key)}" } ?: "—", Modifier.weight(1f))
-        StatTile("Daily average", inr(st.total / days.coerceAtLeast(1)), Modifier.weight(1f))
+        else {
+            val big = st.es.groupBy { it.date }.maxByOrNull { e -> e.value.sumOf { it.amount } }
+            StatTile("Biggest day", big?.let { inr(it.value.sumOf { x -> x.amount }) } ?: "—", Modifier.weight(1f),
+                big?.let { "${it.key.takeLast(2).toInt()} ${mShort(st.key)}" })
+        }
+        StatDivider()
+        StatTile("Daily avg", inr(st.total / days.coerceAtLeast(1)), Modifier.weight(1f))
+        if (heading != null) {
+            StatDivider()
+            StatTile("Heading for", heading.first, Modifier.weight(1f), "usual ${heading.second}",
+                subColor = if (heading.third) Bad else MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }
 
 @Composable
-private fun StatTile(label: String, value: String, modifier: Modifier) {
-    Column(modifier.clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainerLowest).padding(horizontal = 14.dp, vertical = 10.dp)) {
-        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+private fun StatDivider() = Box(Modifier.width(1.dp).fillMaxHeight().background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = .5f)))
+
+@Composable
+private fun StatTile(label: String, value: String, modifier: Modifier, sub: String? = null, subColor: Color = MaterialTheme.colorScheme.onSurfaceVariant) {
+    Column(modifier.padding(horizontal = 14.dp)) {
+        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+        Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        if (sub != null) Text(sub, style = MaterialTheme.typography.labelSmall, color = subColor, maxLines = 1)
     }
 }
 
 /** One short line: where this month's total is heading vs a usual month. */
-private fun monthInsight(s: AppState, st: MonthStats): String? {
+private fun monthInsight(s: AppState, st: MonthStats): Triple<String, String, Boolean>? {
     val d = s.data
     val day = LocalDate.now().dayOfMonth
     if (day < 7 || st.total <= 0) return null
@@ -361,7 +372,7 @@ private fun monthInsight(s: AppState, st: MonthStats): String? {
     val fixed = st.b[Bucket.FIXED]!!
     val p = fixed + (st.total - fixed) / day * YearMonthDays(st.key) + st.pendingList.sumOf { it.amount }
     fun k(x: Double) = if (x >= 1000) "₹${Math.round(x / 1000)}k" else inr(x)
-    return "Heading for ${k(p)} this month · usual ${k(usual)}"
+    return Triple(k(p), k(usual), p > usual * 1.05)
 }
 
 @Composable
