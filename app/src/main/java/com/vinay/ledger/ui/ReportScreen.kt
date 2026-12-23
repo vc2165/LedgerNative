@@ -277,7 +277,8 @@ private fun CategoryCards(s: AppState, st: MonthStats, k: String) {
         }
         Muted("${cats.size} categories · ${st.es.size} expenses", Modifier.padding(top = 6.dp))
         HorizontalDivider(Modifier.padding(vertical = 12.dp), color = MaterialTheme.colorScheme.outlineVariant)
-        cats.forEach { (id, v) ->
+        var showAll by remember(k) { mutableStateOf(false) }
+        val catRow: @Composable (String, Double) -> Unit = { id, v ->
             val share = (v / total).toFloat()
             Row(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { s.push(Route.SearchCat(id, k)) }.padding(vertical = 7.dp),
@@ -298,6 +299,19 @@ private fun CategoryCards(s: AppState, st: MonthStats, k: String) {
                             textAlign = androidx.compose.ui.text.style.TextAlign.End)
                     }
                 }
+            }
+        }
+        cats.take(5).forEach { (id, v) -> catRow(id, v) }
+        if (cats.size > 5) {
+            AnimatedVisibility(showAll, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+                Column { cats.drop(5).forEach { (id, v) -> catRow(id, v) } }
+            }
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { showAll = !showAll }.padding(vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
+            ) {
+                Text(if (showAll) "Show fewer" else "Show all ${cats.size} categories", color = Purple, fontWeight = FontWeight.Medium)
+                Icon(if (showAll) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore, null, tint = Purple)
             }
         }
     }
