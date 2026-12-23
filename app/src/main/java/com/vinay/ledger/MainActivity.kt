@@ -28,12 +28,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
-enum class Tab { LOG, REPORT, TREND, SETTINGS }
+enum class Tab { LOG, REPORT, CARDS, SETTINGS }
 
 sealed interface Route {
     data class EntryEdit(val id: String?, val preDesc: String? = null, val preAmt: Double? = null, val preFixed: Boolean = false) : Route
     data object Search : Route
     data object Calendar : Route
+    data object Trend : Route
     data class SearchCat(val cat: String, val month: String) : Route
     data class MoneyOut(val month: String) : Route
     data class TypeList(val month: String, val bucket: com.vinay.ledger.data.Bucket) : Route

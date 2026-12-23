@@ -28,6 +28,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Fingerprint
+import androidx.compose.material.icons.filled.CreditCard
+import androidx.compose.material.icons.outlined.CreditCard
 import androidx.compose.material.icons.filled.Insights
 import androidx.compose.material.icons.filled.PieChart
 import androidx.compose.material.icons.filled.Receipt
@@ -64,7 +66,7 @@ private data class TabDef(val tab: Tab, val label: String, val on: ImageVector, 
 private val TABS = listOf(
     TabDef(Tab.LOG, "Ledger", Icons.Filled.Receipt, Icons.Outlined.Receipt),
     TabDef(Tab.REPORT, "Report", Icons.Filled.PieChart, Icons.Outlined.PieChart),
-    TabDef(Tab.TREND, "Trend", Icons.Filled.Insights, Icons.Outlined.Insights),
+    TabDef(Tab.CARDS, "Cards", Icons.Filled.CreditCard, Icons.Outlined.CreditCard),
     TabDef(Tab.SETTINGS, "Settings", Icons.Filled.Settings, Icons.Outlined.Settings),
 )
 
@@ -107,6 +109,7 @@ private fun RouteScreen(s: AppState, r: Route) {
         is Route.EntryEdit -> EntryScreen(s, r)
         Route.Search -> SearchScreen(s)
         Route.Calendar -> CalendarScreen(s)
+        Route.Trend -> TrendScreen(s, Modifier, back = true)
         is Route.SearchCat -> SearchScreen(s, r.cat, r.month)
         is Route.MoneyOut -> MoneyOutScreen(s, r.month)
         is Route.TypeList -> TypeListScreen(s, r.month, r.bucket)
@@ -123,6 +126,7 @@ private fun RouteScreen(s: AppState, r: Route) {
 @Composable
 private fun MainTabs(s: AppState) {
     var fabExpanded by remember { mutableStateOf(true) }
+    val ctx = androidx.compose.ui.platform.LocalContext.current
     val shift = with(androidx.compose.ui.platform.LocalDensity.current) { 16.dp.roundToPx() }
     Scaffold(
         snackbarHost = { SnackbarHost(s.snackbar) },
@@ -143,7 +147,10 @@ private fun MainTabs(s: AppState) {
                 TABS.forEach { t ->
                     NavigationBarItem(
                         selected = s.tab == t.tab,
-                        onClick = { if (s.tab != t.tab) { s.tick("tick"); s.tab = t.tab } },
+                        onClick = {
+                            if (t.tab == Tab.CARDS) { s.tick("tick"); ctx.startActivity(android.content.Intent(ctx, com.vinay.cardvault.MainActivity::class.java)) }
+                            else if (s.tab != t.tab) { s.tick("tick"); s.tab = t.tab }
+                        },
                         icon = { Icon(if (s.tab == t.tab) t.on else t.off, null) },
                         label = { Text(t.label) },
                     )
@@ -163,7 +170,7 @@ private fun MainTabs(s: AppState) {
             when (tab) {
                 Tab.LOG -> LogScreen(s, mod) { fabExpanded = it }
                 Tab.REPORT -> ReportScreen(s, mod)
-                Tab.TREND -> TrendScreen(s, mod)
+                Tab.CARDS -> ReportScreen(s, mod)
                 Tab.SETTINGS -> SettingsScreen(s, mod)
             }
         }

@@ -3,9 +3,12 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+    <uses-permission android:name="android.permission.VIBRATE" />
 
     <application
         android:allowBackup="true"
+        android:fullBackupContent="@xml/backup_rules"
+        android:dataExtractionRules="@xml/data_rules"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
         android:label="Ledger"
@@ -21,6 +24,19 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- Cards (Card Vault, merged in). Locks itself every time you leave it. -->
+        <activity
+            android:name="com.vinay.cardvault.MainActivity"
+            android:exported="false"
+            android:label="Cards"
+            android:theme="@style/Theme.Ledger"
+            android:windowSoftInputMode="adjustResize" />
+        <receiver android:name="com.vinay.cardvault.ReminderReceiver" android:exported="false" />
+        <receiver android:name="com.vinay.cardvault.BootReceiver" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
         <receiver android:name=".ReminderReceiver" android:exported="false" />
         <receiver android:name=".BootReceiver" android:exported="true">
             <intent-filter>

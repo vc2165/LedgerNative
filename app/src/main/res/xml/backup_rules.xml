@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Card details never go into Google auto-backup -->
+<full-backup-content>
+    <exclude domain="file" path="vault.json" />
+    <exclude domain="file" path="vault.json.tmp" />
+    <exclude domain="sharedpref" path="cardvault.settings.xml" />
+    <exclude domain="sharedpref" path="cardvault.reminders.xml" />
+</full-backup-content>

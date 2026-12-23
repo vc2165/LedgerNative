@@ -2,6 +2,10 @@
 
 package com.vinay.ledger.ui
 
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.Icons
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -63,7 +67,7 @@ private fun avg(l: List<Double>) = if (l.isEmpty()) 0.0 else l.sum() / l.size
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TrendScreen(s: AppState, modifier: Modifier) {
+fun TrendScreen(s: AppState, modifier: Modifier, back: Boolean = false) {
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val d = s.data
     Scaffold(
@@ -71,6 +75,7 @@ fun TrendScreen(s: AppState, modifier: Modifier) {
         topBar = {
             LargeTopAppBar(
                 title = { Text("Trend") }, scrollBehavior = scroll,
+                navigationIcon = { if (back) IconButton(onClick = { s.pop() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
                 colors = TopAppBarDefaults.largeTopAppBarColors(containerColor = MaterialTheme.colorScheme.background, scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer),
             )
         },

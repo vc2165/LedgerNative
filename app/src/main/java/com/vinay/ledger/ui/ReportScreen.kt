@@ -2,6 +2,7 @@
 
 package com.vinay.ledger.ui
 
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
@@ -192,6 +193,17 @@ private fun MonthReport(s: AppState, k: String) {
                         Meter("Delivery", inr(st.delivSum), f(st.delivSum, bud.delivery), of(bud.delivery), Modifier.weight(1f))
                         Meter("One-offs", inr(st.b[Bucket.ONEOFF]!!), f(st.b[Bucket.ONEOFF]!!, bud.oneoff), of(bud.oneoff), Modifier.weight(1f))
                     }
+                }
+            }
+        }
+        item {
+            SectionCard {
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { s.tick(); s.push(Route.Trend) }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Trend", style = MaterialTheme.typography.titleMedium)
+                        Muted("Spending month by month, averages, highest and lowest")
+                    }
+                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = Purple)
                 }
             }
         }
