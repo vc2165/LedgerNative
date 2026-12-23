@@ -151,7 +151,7 @@ class MainActivity : FragmentActivity() {
     }
 
     override fun dispatchTouchEvent(ev: android.view.MotionEvent?): Boolean {
-        if (ev?.action == android.view.MotionEvent.ACTION_DOWN && state.tab == Tab.CARDS) cards.state.bump()
+        if (ev?.action == android.view.MotionEvent.ACTION_DOWN && cards.state.session != null) cards.state.bump()
         return super.dispatchTouchEvent(ev)
     }
 

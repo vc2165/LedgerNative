@@ -89,7 +89,7 @@ object Reminders {
     fun clear(ctx: Context) { saveList(ctx, emptyList()); scheduleNext(ctx) }
 
     fun test(ctx: Context) {
-        val list = loadList(ctx).filter { it.id != 7 } + Notice(System.currentTimeMillis() + 10_000, 7, "Card Vault reminders work", "You'll get alerts like this before payment due dates.")
+        val list = loadList(ctx).filter { it.id != 7 } + Notice(System.currentTimeMillis() + 10_000, 7, "Card reminders work", "You'll get alerts like this before payment due dates.")
         saveList(ctx, list.sortedBy { it.at })
         scheduleNext(ctx)
     }

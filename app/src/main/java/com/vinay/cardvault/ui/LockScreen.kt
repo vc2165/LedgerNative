@@ -178,7 +178,7 @@ fun LockScreen(st: AppState) {
         Spacer(Modifier.height(60.dp))
         Logo()
         Spacer(Modifier.height(16.dp))
-        Text("Card Vault", color = TextC, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+        Text("Cards", color = TextC, fontSize = 26.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(6.dp))
         Text(text, color = Muted, fontSize = 14.5.sp, textAlign = TextAlign.Center, lineHeight = 20.sp)
         Spacer(Modifier.height(22.dp))

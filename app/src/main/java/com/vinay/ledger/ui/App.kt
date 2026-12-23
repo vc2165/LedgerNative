@@ -202,7 +202,8 @@ private fun CardsTab(act: com.vinay.ledger.MainActivity, modifier: Modifier) {
     // No screenshots while card details are on screen
     androidx.compose.runtime.DisposableEffect(Unit) {
         act.window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
-        onDispose { act.window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE) }
+        // Lock the cards the moment you switch to another tab
+        onDispose { act.window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE); st.lock() }
     }
     androidx.compose.runtime.LaunchedEffect(host.startCount) {
         kotlinx.coroutines.delay(300)
@@ -221,7 +222,7 @@ private fun CardSettings(s: AppState) {
     val st = act.cards.state
     androidx.compose.runtime.DisposableEffect(Unit) {
         act.window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
-        onDispose { st.stack.clear(); act.window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE) }
+        onDispose { st.lock(); act.window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE) }
     }
     androidx.compose.runtime.LaunchedEffect(Unit) {
         kotlinx.coroutines.delay(300)

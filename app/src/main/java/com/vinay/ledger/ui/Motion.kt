@@ -18,7 +18,7 @@ fun rememberCalmFling(): androidx.compose.foundation.gestures.FlingBehavior {
     return androidx.compose.runtime.remember(decay) {
         object : androidx.compose.foundation.gestures.FlingBehavior {
             override suspend fun androidx.compose.foundation.gestures.ScrollScope.performFling(initialVelocity: Float): Float {
-                val v = initialVelocity * 0.5f
+                val v = initialVelocity * 0.75f
                 if (kotlin.math.abs(v) < 50f) return initialVelocity
                 var left = v
                 var last = 0f

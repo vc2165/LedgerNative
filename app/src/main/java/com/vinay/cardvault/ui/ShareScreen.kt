@@ -96,7 +96,7 @@ fun ShareScreen(st: AppState, id: String) {
                 }
             }
             Text(
-                "Once shared, the details leave Card Vault's encryption. Share only with people you trust, and delete the message after they've used it.",
+                "Once shared, the details leave the app's encryption. Share only with people you trust, and delete the message after they've used it.",
                 color = Muted, fontSize = 12.5.sp, lineHeight = 17.sp, modifier = Modifier.padding(vertical = 14.dp),
             )
         }

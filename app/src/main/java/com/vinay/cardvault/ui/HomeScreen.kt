@@ -176,7 +176,7 @@ fun HomeScreen(st: AppState) {
     if (st.offerBio) androidx.compose.material3.AlertDialog(
         onDismissRequest = { st.offerBio = false },
         title = { Text("Unlock with fingerprint?") },
-        text = { Text("Open Card Vault with your fingerprint instead of typing the master password. The key is kept in the phone's secure hardware and is only released after a fingerprint check.") },
+        text = { Text("Open your cards with your fingerprint instead of typing the master password. The key is kept in the phone's secure hardware and is only released after a fingerprint check.") },
         confirmButton = { TextButton(onClick = { st.offerBio = false; st.enableBio() }) { Text("Turn on", color = Accent) } },
         dismissButton = { TextButton(onClick = { st.offerBio = false }) { Text("Not now", color = TextC) } },
         containerColor = Panel, titleContentColor = TextC, textContentColor = Muted,

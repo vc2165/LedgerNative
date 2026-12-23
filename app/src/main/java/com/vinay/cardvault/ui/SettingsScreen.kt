@@ -97,16 +97,6 @@ fun SettingsScreen(st: AppState, onBack: () -> Unit = { st.pop() }, title: Strin
                 }
             }
 
-            SectionTitle("Feel")
-            PanelBox {
-                SetItem("Vibration", "Feedback on taps, copy and unlock") {
-                    Picker(st.haptics, listOf("off" to "Off", "subtle" to "Subtle", "light" to "Light", "medium" to "Medium")) {
-                        st.changeHaptics(it); st.haptic("success")
-                        st.toast(if (it == "off") "Vibration off" else "Vibration: ${it.replaceFirstChar { ch -> ch.uppercase() }}")
-                    }
-                }
-            }
-
             SectionTitle("Security")
             PanelBox {
                 Rows {
@@ -158,7 +148,7 @@ fun SettingsScreen(st: AppState, onBack: () -> Unit = { st.pop() }, title: Strin
                 }
             }
             Text(
-                "Card Vault (native). Cards are encrypted with AES-256 (key from your master password via PBKDF2, " +
+                "Cards are encrypted with AES-256 (key from your master password via PBKDF2, " +
                     NumberFormat.getNumberInstance(Locale("en", "IN")).format(VaultCrypto.ITER) +
                     " rounds) and stored only on this phone. Fingerprint unlock uses the phone's secure hardware. The app makes no network connections.",
                 color = Muted, fontSize = 12.5.sp, lineHeight = 18.sp, modifier = Modifier.padding(vertical = 18.dp),

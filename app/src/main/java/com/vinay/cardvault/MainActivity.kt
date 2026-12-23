@@ -216,7 +216,7 @@ class AppState(private val act: CardHost) {
 
     /* ---------- phone features ---------- */
 
-    fun haptic(kind: String = "tap") = act.haptic(haptics, kind)
+    fun haptic(kind: String = "tap") = act.haptic(if ((act.act as? com.vinay.ledger.MainActivity)?.state?.haptic == false) "off" else "light", kind)
     fun copy(text: String, secret: Boolean) = act.copy(text, secret)
     fun shareText(title: String, text: String) = act.shareText(title, text)
     fun dial(number: String) = act.dial(number)
@@ -378,7 +378,7 @@ class CardHost(val act: FragmentActivity) {
     fun bioEncrypt(key: ByteArray, done: (Boolean) -> Unit) {
         if (!bioAvailable()) { state.toast("Set up a fingerprint in phone Settings → Security first"); done(false); return }
         val cipher = try { Bio.encryptCipher() } catch (e: Exception) { state.toast("Fingerprint not turned on: ${e.message}"); done(false); return }
-        prompt("Confirm your fingerprint", "To unlock Card Vault with it", "Cancel", cipher, { c ->
+        prompt("Confirm your fingerprint", "To unlock your cards with it", "Cancel", cipher, { c ->
             try {
                 val ct = c.doFinal(key)
                 state.prefs.bioCt = Base64.getEncoder().encodeToString(ct)
@@ -404,7 +404,7 @@ class CardHost(val act: FragmentActivity) {
             return
         }
         bioBusy = true
-        prompt("Unlock Card Vault", "Touch the fingerprint sensor", "Use password", cipher, { c ->
+        prompt("Unlock your cards", "Touch the fingerprint sensor", "Use password", cipher, { c ->
             bioBusy = false
             try {
                 val key = c.doFinal(Base64.getDecoder().decode(ct))
